@@ -58,11 +58,11 @@ function render(){
 }
 async function publish(){
  if(!match||seat!==0||!room?.guest||!connected)return
- const code=roomCode,m=match;saveRoom()
+ const code=roomCode,m=match,first=lastPublish<0;saveRoom()
  const views={}
  for(const [i,id] of [[0,api.uid],[1,room.guest.uid]])views['views/'+code+'/'+id]={rev:m.rev,payload:JSON.stringify(model.snapshot(m,i))}
  await api.patch(views);lastPublish=m.rev
- if(roomCode===code){view=model.snapshot(m,0);actionPending=0;render()}
+ if(roomCode===code){view=model.snapshot(m,0);actionPending=0;render();if(first)msg('대전이 시작되었습니다.')}
 }
 async function hostAction(actor,a,expected){
  if(!match||seat!==0||busy||!connected||lastPublish!==match.rev||expected!==match.rev)return
@@ -193,7 +193,7 @@ async function init(){
  try{
   const legacy=await createCardArt();let skin='classic';try{skin=localStorage.getItem('moonlit-card-skin-v13')||'classic'}catch{}
   art=createSkinArt(legacy,HWATU_CLASSIC,()=>skin)
-  const {connect}=await import('./firebase.js');api=await connect()
+  const {connect}=await import('./firebase.js?v=15.1');api=await connect()
   api.listen('.info/connected',v=>{connected=!!v;enable();if(!v)msg('네트워크 연결을 기다리는 중…');else if(!roomCode)msg('온라인 서비스에 연결되었습니다.');else if(seat===0&&room?.mode==='auto'&&room.status==='waiting'&&!room.guest){api.publishWait(roomCode).catch(()=>{});lastRefresh=Date.now()}if(view)render()})
   enable();msg('온라인 서비스에 연결되었습니다.')
   let saved;try{saved=JSON.parse(sessionStorage.getItem(storageKey)||'null')}catch{}

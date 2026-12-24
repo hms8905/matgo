@@ -11,7 +11,8 @@ export async function connect(){
  const read=async p=>(await get(R(p))).val()
  const listen=(p,fn,fail)=>onValue(R(p),s=>fn(s.val()),fail)
  const write=(p,v)=>set(R(p),v)
- const patch=v=>update(R(''),v)
+ // Firebase root reference must omit the path argument; an empty path is invalid.
+ const patch=v=>update(ref(db),v)
  const codeOf=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
  async function create(name,mode,rules){
   for(let n=0;n<5;n++){

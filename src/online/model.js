@@ -12,6 +12,7 @@ function onlineModel(e){
  const copy=x=>JSON.parse(JSON.stringify(x))
  const isInt=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
  const drawLead=typeof leadDraw==='function'?leadDraw:require('../core/lead-draw.js').leadDraw
+ const shouldLead=typeof shouldDrawLead==='function'?shouldDrawLead:require('../core/lead-draw.js').shouldDrawLead
  const AI_DELAY=1100,DEAL_DELAY=2600,LEAD_DELAY=3400,JOIN_DELAY=1300
  const seatsOf=m=>m.s.hand.length
  const people=m=>m.players?m.players.length:seatsOf(m)
@@ -22,7 +23,7 @@ function onlineModel(e){
  const levelOf=(m,id)=>m.players?.[id]?.level??(m.rules||m.s?.rules)?.difficulty??1
  const nameOf=(m,i)=>m.players?.[i]?.name||'플레이어 '+(i+1)
  // 낮장밤일 decides the first round (and the first round after a 0P reset) on the host clock.
- const firstLead=(rules,now,n)=>rules.leadMode===3?drawLead(e.cards,n,{date:new Date(now)}):null
+ const firstLead=(rules,now,n,fresh=true)=>shouldLead(rules.leadMode,fresh)?drawLead(e.cards,n,{date:new Date(now)}):null
  function create(rules,now=Date.now(),players=null,opt={}){
   const o=e.options(rules),probe=e.deal(o,0),seats=probe.hand.length
   const n=players&&(players.length===seats||(players.length===4&&seats===3))?players.length:seats
@@ -30,7 +31,7 @@ function onlineModel(e){
   const lead=firstLead(o,now,n),starter=lead?lead.starter:Math.floor(Math.random()*n)
   const m={lead,rev:0,round:1,balance:Array(n).fill(100),count:Array(n+1).fill(0),rows:[],ready:Array(n).fill(false),bonusCount:0,settled:false,deadline:now+30000,carry:0}
   if(list)m.players=list
-  if(n>2)m.records=Array.from({length:n},()=>[0,0,0,0])
+  if(n>2){m.records=Array.from({length:n},()=>[0,0,0,0]);if(opt.deferNext)m.deferNext=true}
   if(n===4){
    m.four=true;m.rules=o;m.sale={brightPrice:[1,2,3].includes(opt.sale?.brightPrice)?opt.sale.brightPrice:1,sellDouble:opt.sale?.sellDouble!==false};m.spectated=Array(4).fill(0);m.voluntary=null;m.leader=null;m.starterId=null;m.s=null
    startFour(m,now,starter,lead?LEAD_DELAY:0);return m
@@ -69,7 +70,13 @@ function onlineModel(e){
   if(m.balance.includes(0)){s.phase='end';s.winner=null;s.saleEnded=true;delete s.settlement;s.result='광팔기 · 포인트 소진'}
   settle(m)
  }
- function addEntry(m,row){m.balance=row.after;m.rows??=[];m.rows.unshift(row);m.rows.splice(30)}
+ function addEntry(m,row){
+  m.balance=row.after;m.rows??=[];m.entrySerial=(m.entrySerial||0)+1
+  // Store the identities' names at settlement time, so a later AI replacement cannot rename old rows.
+  if(m.players)row.names=m.players.map(p=>p.name)
+  row.seq=m.entrySerial;m.rows.unshift(row);m.rows.splice(30)
+ }
+ const rowsFor=(m,id)=>(m.rows||[]).filter(r=>!m.historyStart?.[id]||(r.seq||0)>=m.historyStart[id])
  const number=m=>m.four?m.round:m.count.reduce((a,b)=>a+b,0)+1
  // Multi-player payment by identity: every payer is capped by their own balance.
  function pay(m,winner,payments,label,kind,settlement=null){
@@ -162,24 +169,24 @@ function onlineModel(e){
  }
  function joinView(m,id){
   const pre=m.join.pre
-  return {phase:'join',four:true,me:id,rev:m.rev,round:m.round,deadline:m.deadline,ready:m.ready,lead:m.lead||null,
-   players:m.players.map((p,i)=>({name:p.name,ai:!!p.ai,level:p.ai?levelOf(m,i):null})),table:{me:id,names:m.players.map(p=>p.name),balance:m.balance,count:m.count,rows:m.rows||[],spectated:m.spectated,records:m.records},
+  return {phase:'join',four:true,me:id,entry:m.entryRevision?.[id]===m.rev,rev:m.rev,round:m.round,deadline:m.deadline,ready:m.ready,lead:m.lead||null,
+   players:m.players.map((p,i)=>({name:p.name,ai:!!p.ai,level:p.ai?levelOf(m,i):null})),table:{me:id,names:m.players.map(p=>p.name),balance:m.balance,count:m.count,rows:rowsFor(m,id),spectated:m.spectated,records:m.records},
    join:{order:pre.order,dealer:pre.starter,asking:asking(m),choices:m.join.choices,must:m.voluntary,hand:copy(pre.hands[id]),fieldTop:copy(pre.field[0]),fieldCount:pre.field.length,sale:m.sale},carry:m.carry,motion:null}
  }
  function snapshot(m,id){
   if(m.join)return joinView(m,id)
   const s=m.s,k=seatOf(m,id),spectator=k<0
-  const view={...contract.board(s,spectator?0:k),rev:m.rev,round:m.round,count:m.count,rows:m.rows||[],ready:m.ready,settled:m.settled,deadline:m.deadline,result:result(m,id),winner:s.phase==='end'?(s.winner??null):null,matchOver:m.balance.includes(0),lead:m.lead||null,motion:viewMotion(m,spectator?-1:k)}
+  const view={...contract.board(s,spectator?0:k),entry:m.entryRevision?.[id]===m.rev,rev:m.rev,round:m.round,starter:s.starter,count:m.count,rows:rowsFor(m,id),ready:m.ready,settled:m.settled,deadline:m.deadline,result:result(m,id),winner:s.phase==='end'?(s.winner??null):null,matchOver:m.balance.includes(0),lead:m.lead||null,motion:viewMotion(m,spectator?-1:k)}
   if(m.records)view.records=m.records
   view.balance=s.seats?s.seats.map(i=>m.balance[i]):m.balance
   if(spectator){view.hand=[];view.actions=[];view.spectator=true}
   if(m.players){view.size=people(m);view.players=(s.seats||m.players.map((_,i)=>i)).map(i=>({name:m.players[i].name,ai:!!m.players[i].ai,level:m.players[i].ai?levelOf(m,i):null}))}
-  if(m.four){view.me=id;view.table={me:id,names:m.players.map(p=>p.name),balance:m.balance,count:m.count,rows:m.rows||[],spectated:m.spectated,records:m.records,...m.table}}
+  if(m.four){view.me=id;view.table={me:id,names:m.players.map(p=>p.name),balance:m.balance,count:m.count,rows:rowsFor(m,id),spectated:m.spectated,records:m.records,...m.table}}
   return view
  }
  function nextRound(m,now){
-  const s=m.s,n=people(m)
-  const reset=m.balance.includes(0), lead=reset?firstLead(m.rules||s.rules,now,n):null
+  const s=m.s,n=people(m);m.motion=null
+  const reset=m.balance.includes(0), lead=firstLead(m.rules||s.rules,now,n,reset)
   if(m.four){
    if(reset){m.balance=Array(4).fill(100);m.carry=0;m.round=0;m.voluntary=null;m.leader=null;m.starterId=null}
    const r=m.rules.leadMode,rand=()=>Math.floor(Math.random()*4)
@@ -192,6 +199,28 @@ function onlineModel(e){
   if(m.players)m.aiAt=now+DEAL_DELAY+(lead?LEAD_DELAY:0)
   settle(m)
  }
+ // A new human takes the AI seat at a settled round boundary only. The seat's
+ // balance is retained (300P/400P accounting remains conserved); personal records
+ // and past settlement rows are not inherited. A zero balance follows normal reset.
+ function advance(m,replacements=[],now=Date.now()){
+  if(!m.deferNext||m.join||m.s?.phase!=='end'||!m.settled||!m.ready.every(Boolean))return false
+  const seen=new Set()
+  for(const p of replacements){
+   if(!isInt(p.id,1,people(m)-1)||!isAi(m,p.id)||seen.has(p.id)||typeof p.name!=='string'||!p.name.trim())return false
+   seen.add(p.id)
+  }
+  for(const p of replacements){
+   m.players[p.id]={name:p.name.slice(0,20),ai:false}
+   m.records[p.id]=[0,0,0,0]
+   m.historyStart??=Array(people(m)).fill(0)
+   m.historyStart[p.id]=(m.entrySerial||0)+1
+   m.entryRevision??=Array(people(m)).fill(-1);m.entryRevision[p.id]=m.rev+1
+   if(m.spectated)m.spectated[p.id]=0
+   if(m.voluntary===p.id)m.voluntary=null
+  }
+  nextRound(m,now);m.rev++;if(!m.join)m.deadline=now+30000
+  return true
+ }
  // id: the acting player (identity). In 4-player rounds it is mapped to its game seat.
  function apply(m,id,a,now=Date.now()){
   if(!a||!isInt(id,0,people(m)-1)||typeof a.type!=='string')return false
@@ -199,8 +228,8 @@ function onlineModel(e){
    if(people(m)>2){
     // A player leaving a 고스톱 table hands the seat to the AI; the table plays on.
     const p=m.players?.[id];if(!p||p.ai)return false
-    m.motion=null;p.ai=true;p.left=true;p.name=p.name+' (AI)';m.aiAt=now+AI_DELAY
-    if(m.s?.phase==='end'&&!m.join){m.ready[id]=true;if(m.ready.every(Boolean))nextRound(m,now)}
+    m.motion=null;p.ai=true;p.left=true;p.name=p.name.slice(0,15)+' (AI)';m.aiAt=now+AI_DELAY
+    if(m.s?.phase==='end'&&!m.join){m.ready[id]=true;if(m.ready.every(Boolean)&&!m.deferNext)nextRound(m,now)}
     m.rev++;return true
    }
    const s=m.s
@@ -217,7 +246,7 @@ function onlineModel(e){
   if(a.type==='ready'){
    if(s.phase!=='end'||m.ready[id])return false
    m.motion=null;m.ready[id]=true
-   if(m.ready.every(Boolean))nextRound(m,now)
+   if(m.ready.every(Boolean)&&!m.deferNext)nextRound(m,now)
   }else{
    const seat=seatOf(m,id)
    if(seat<0)return false
@@ -280,6 +309,6 @@ function onlineModel(e){
   if(s.pending){s.pending.c=link(s.pending.c);s.pending.a=s.pending.a.map(link)}
   return m
  }
- return {create,apply,snapshot,timeout,aiStep,restore,actor,asking}
+ return {create,apply,advance,snapshot,timeout,aiStep,restore,actor,asking}
 }
 if(typeof module!=='undefined')module.exports=onlineModel

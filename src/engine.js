@@ -11,7 +11,7 @@ function engine(playerCount=2){
  function options(raw={}){
   const o={...defaults}
   for(const k of Object.keys(defaults))if(typeof defaults[k]==='boolean'&&typeof raw[k]==='boolean')o[k]=raw[k]
-  for(const [k,allowed] of Object.entries({difficulty:[0,1,2],target:three?[3,5,7]:[5,7,10],jokerCount:[0,1,2,3,4],jokerPip:[2,3],totalMode:[0,1,2],totalPoints:three?[5,7,10]:[7,10],threePpukPoints:three?[3,5,7]:[7,10],leadMode:[0,1,2,3]}))if(allowed.includes(Number(raw[k])))o[k]=Number(raw[k])
+  for(const [k,allowed] of Object.entries({difficulty:[0,1,2],target:three?[3,5,7]:[5,7,10],jokerCount:[0,1,2,3,4],jokerPip:[2,3],totalMode:[0,1,2],totalPoints:three?[5,7,10]:[7,10],threePpukPoints:three?[3,5,7]:[7,10],leadMode:[0,1,2,3,4]}))if(allowed.includes(Number(raw[k])))o[k]=Number(raw[k])
   if(three&&[4,5].includes(Number(raw.piBakLimit)))o.piBakLimit=Number(raw.piBakLimit)
   return o
  }

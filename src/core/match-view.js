@@ -2,7 +2,7 @@
 function matchContract(e){
  const actor=s=>s.phase==='total'?s.totalOwner:s.turn
  function board(s,seat){
-  return {phase:s.phase,actor:actor(s),seat,hand:s.hand[seat],field:s.field,won:s.won,handCounts:s.hand.map(a=>a.length),credits:s.credits||[0,0],deckCount:s.d.length,go:s.go,shakes:s.shakes||[[],[]],rules:s.rules,carry:s.carry,ppukOwners:s.ppukOwners||{},ppukBonuses:s.ppukBonuses||{},pending:s.phase==='pick'?{c:s.pending.c,a:s.pending.a}:null,actions:s.phase==='play'&&actor(s)===seat?e.special(s):[],event:(s.events||[]).at(-1)||''}
+  return {phase:s.phase,actor:actor(s),starter:s.starter,seat,hand:s.hand[seat],field:s.field,won:s.won,handCounts:s.hand.map(a=>a.length),credits:s.credits||[0,0],deckCount:s.d.length,go:s.go,shakes:s.shakes||[[],[]],rules:s.rules,carry:s.carry,ppukOwners:s.ppukOwners||{},ppukBonuses:s.ppukBonuses||{},pending:s.phase==='pick'?{c:s.pending.c,a:s.pending.a}:null,actions:s.phase==='play'&&actor(s)===seat?e.special(s):[],event:(s.events||[]).at(-1)||''}
  }
  function resolve(s,seat,a){
   if(!a||actor(s)!==seat||s.phase==='end')return {ok:false}

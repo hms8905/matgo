@@ -3,9 +3,9 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const read=p=>fs.readFileSync(__dirname+'/../'+p,'utf8')
 const session=read('src/online/session.js').replace(/^export /gm,'')
 const main=read('src/online/main.js').replace(/^import .*$/gm,'').replace(/\ninit\(\)\s*$/,'')
-const nodes=new Map(),motionEvents=[],messages=[]
+const nodes=new Map(),motionEvents=[],messages=[],saved=[]
 const el=id=>{if(!nodes.has(id))nodes.set(id,{value:'2',hidden:false,addEventListener(){},classList:{toggle(){}},replaceChildren(){}});return nodes.get(id)}
-const sandbox={assert,console,URLSearchParams,location:{search:''},document:{getElementById:el,body:{classList:{toggle(){}}}},localStorage:{getItem:()=>null},
+const sandbox={assert,console,URLSearchParams,location:{search:''},document:{getElementById:el,body:{classList:{toggle(){}}}},localStorage:{getItem:()=>null},sessionStorage:{setItem:(k,v)=>saved.push(JSON.parse(v)),removeItem(){}},saved,
  engine:n=>({cards:[],options:x=>x||{},defaults:{}}),onlineModel:e=>({create:()=>({rev:0})}),pointPolicy:()=>({}),createGameSound:()=>({unlockAudio(){}}),
  mountGameBoard:()=>{nodes.set('decision-effect',{});nodes.set('special-effect',{})},
  mountRuleSettings(){},fillRuleSettings(){},pointReport:()=>()=>{},setInterval(){},ResizeObserver:class{observe(){}disconnect(){}},
@@ -25,6 +25,7 @@ const result=vm.runInNewContext(session+'\n'+main+`
   await launch('auto')
   assert.equal(joinCalls.at(-1),n);assert.equal(createCalls.at(-1).size,n);assert.equal(createCalls.at(-1).mode,'auto')
  }
+ assert(createCalls.every(c=>c.rules.leadMode===3))
  assert.equal(createCalls.at(-1).rules.sale.brightPrice,1)
  assert.equal(createCalls.at(-1).rules.sale.sellDouble,true)
  // A guest cancels between the initial roster read and the host locking it.
@@ -46,7 +47,43 @@ const result=vm.runInNewContext(session+'\n'+main+`
  // If the host explicitly fills vacancies, use the authoritative locked roster.
  room=before;reads=0;fillRequested=true;writes.length=0;api.read=async()=>++reads===1?before:after
  await startHost();assert.equal(writes.join(','),'playing');assert(match)
- console.log('Board remount recreates motion, room-start roster race rolls back, explicit AI fill starts, auto mode selection and no solo auto start')
+ // Live initial start must acquire the admission lock before opening the game.
+ let liveRoster={host:'h',size:4,liveJoin:true,mode:'auto',status:'waiting',rules:'{}',guest:{uid:'g',name:'Guest'}}
+ const clone=x=>JSON.parse(JSON.stringify(x))
+ room=clone(liveRoster);roomCode='TESTCODE';match=null;fillRequested=true;reads=0;writes.length=0
+ let activationFails=0,advanceCalls=0
+ api={uid:'h',read:async()=>clone(liveRoster),write:async(path,status)=>{writes.push(status);liveRoster.status=status},
+  activate:async(code,promotions)=>{writes.push('activate');if(activationFails-->0)throw Error('temporary connection failure');for(const p of promotions)liveRoster[p.slot]={uid:p.uid,name:p.name};liveRoster.status='playing'},
+  listen:()=>()=>{},publishWait:async()=>{writes.push('queue+')},clearWait:async()=>{writes.push('queue-')}}
+ model={create:(r,now,players,opt)=>({rev:0,players,deferNext:opt.deferNext})}
+ await startHost()
+ assert.deepEqual(Array.from(writes),['advancing','activate'])
+ assert(match.deferNext);assert.equal(room.status,'playing');assert(!match.transition)
+ // Queue stays open while live AI vacancies exist, and closes as reservations fill them.
+ queueOpen=null;writes.length=0
+ await syncQueue();assert.equal(writes.at(-1),'queue+')
+ liveRoster.guest2={uid:'n',name:'New',pending:true};liveRoster.guest3={uid:'n2',name:'New2',pending:true}
+ room=clone(liveRoster);await syncQueue();assert.equal(writes.at(-1),'queue-')
+ // No private view for reserved guests, even if an accidental model flag says human.
+ assert.deepEqual(Array.from(viewers({...match,players:match.players.map(p=>({...p,ai:false}))}).map(x=>x[1])),['h','g'])
+ let listens=0;api.listen=()=>{listens++;return ()=>{}}
+ seat=2;viewUnsub=null;subscribeView('TESTCODE');assert.equal(listens,0)
+ seat=0
+ // Settle then promote. The prepared deal is persisted before the network activation.
+ match.s={phase:'end'};match.ready=[true,true,true,true];match.settled=true
+ model.advance=(m,promotions)=>{advanceCalls++;assert.equal(promotions.length,2);m.s={phase:'play'};m.rev++;m.players[2]={name:'New'};m.players[3]={name:'New2'};return true}
+ activationFails=1;writes.length=0
+ assert(await advanceHost());assert.equal(advanceCalls,1)
+ assert.equal(room.status,'advancing');assert(match.transition)
+ assert(saved.at(-1).match.transition.promotions.length===2)
+ // Retry from the persisted transition; do not deal a second time.
+ match=clone(saved.at(-1).match)
+ assert(await advanceHost());assert.equal(advanceCalls,1);assert.equal(room.status,'playing')
+ assert(!match.transition);assert.equal(room.guest2.uid,'n');assert(!room.guest2.pending)
+ seat=2;subscribeView('TESTCODE');assert.equal(listens,1)
+ assert.deepEqual(Array.from(viewers(match).map(x=>x[1])),['h','g','n','n2'])
+ seat=0
+ console.log('Board remount recreates motion, room-start roster race rolls back, explicit AI fill, mode selection, no solo auto start, reserved-view guard, live queue and persisted atomic promotion retry passed')
 })()
 `,sandbox)
 result.catch(e=>{console.error(e);process.exitCode=1})

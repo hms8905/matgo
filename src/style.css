@@ -413,3 +413,19 @@ aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a
 #seat-order-list button{min-width:34px;padding:3px 8px}
 #seat-order-list button:disabled{opacity:.35}
 #apply-rules:disabled{opacity:.5;cursor:not-allowed}
+
+/* V29: a persistent, non-intercepting result layer, shown after the last motion. */
+.round-result[hidden]{display:none!important}
+.round-result{position:absolute;inset:0 0 38px;display:grid;place-items:center;pointer-events:none;z-index:14;background:radial-gradient(ellipse at center,#111322c9,transparent 76%);border-radius:10px}
+.result-panel{--result-bg:#253345;--result-ink:#d8e7f5;--result-line:#a4b9cd;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:12px 26px 14px;width:min(300px,86%);box-sizing:border-box;min-width:0;text-align:center;color:#fff7e7;border:2px solid var(--result-line);border-radius:16px;background:linear-gradient(135deg,var(--result-bg),#191a29 85%);box-shadow:0 8px 32px #050910a0;animation:decision-enter .3s cubic-bezier(.16,.85,.25,1.1) both}
+.result-win{--result-bg:#4e6248;--result-ink:#ffe1a1;--result-line:#f3d58a}
+.result-loss{--result-bg:#6d344b;--result-ink:#ffc3c5;--result-line:#e4a2ad}
+.result-draw{--result-bg:#3a475e;--result-ink:#d9e6ff;--result-line:#a9b9d7}
+.result-watch,.result-ended{--result-bg:#4e4169;--result-ink:#e7d6ff;--result-line:#bcabd8}
+.result-round,.result-winner{font-size:clamp(11px,2vw,15px);font-weight:750;max-width:100%;overflow-wrap:anywhere}
+.result-title,.statement .result-title{font-size:clamp(30px,6.8vw,60px);line-height:1.15;color:var(--result-ink);font-weight:1000;letter-spacing:-.04em;text-shadow:0 3px 0 #17172c;margin:0;white-space:nowrap}
+.result-points{font-size:clamp(19px,4vw,32px);line-height:1.15;font-weight:950;color:var(--result-ink);font-variant-numeric:tabular-nums}
+.statement .report-result{width:100%;max-width:none;margin:0 0 12px;padding:18px 12px}
+@media(max-height:520px){.round-result{inset:0 0 28px}.round-result .result-panel{padding:5px 10px;gap:1px}.round-result .result-title{font-size:clamp(20px,7dvh,36px)}.round-result .result-points{font-size:clamp(14px,4dvh,22px)}.round-result .result-round,.round-result .result-winner{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.result-panel{animation:none}}
+.score .lead-badge{display:inline-block;vertical-align:middle;color:#ffdfa0;background:#584526;border:1px solid #cfac64;padding:1px 4px;border-radius:4px;font-size:10px;font-weight:800;line-height:1.25;white-space:nowrap}

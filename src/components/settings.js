@@ -1,6 +1,7 @@
 // Game rules are shared; character and difficulty remain single-player settings.
 function mountRuleSettings(root,three=false){root.innerHTML=`   <fieldset><legend>기본 설정</legend>
-    <label class="setting-select">선공 결정<select name="leadMode"><option value="0">승자 먼저 (첫판 무작위)</option><option value="1">교대로</option><option value="2">매판 무작위</option><option value="3">승자 먼저 (첫판 낮장밤일)</option></select></label>
+    <label class="setting-select">선공 결정<select name="leadMode"><option value="0">승자 먼저 (첫판 무작위)</option><option value="1">교대로</option><option value="2">매판 무작위</option><option value="3">승자 먼저 (첫판 낮장밤일)</option><option value="4">매판 낮장밤일</option></select></label>
+    <p class="rule-note">낮장밤일: 낮(06~18시)은 높은 월, 밤(18~06시)은 낮은 월의 패가 선입니다. 첫판 방식은 새 대결·설정 적용 시 적용됩니다.</p>
     <label class="setting-select">고/스톱 기준 점수<select name="target"><option value="5">5점</option><option value="7">7점</option><option value="10">10점</option></select></label>
     <label class="setting-select">조커 카드 수<select name="jokerCount"><option value="0">0장</option><option value="1">1장</option><option value="2">2장</option><option value="3">3장</option><option value="4">4장</option></select></label>
     <label class="setting-select">조커 한 장의 피 가치<select name="jokerPip"><option value="2">쌍피 (2피)</option><option value="3">삼피 (3피)</option></select></label>

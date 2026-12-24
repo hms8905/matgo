@@ -59,7 +59,7 @@ export function onlineMotion({art,cards,element,sounds,names}){
   if(afterJoin||isNewDeal(previous,next)){
    if(!afterJoin){await showLead(next.handCounts.length,next.seat);if(token!==generation)return}
    render({...next,phase:'deal',actions:[],pending:null},true)
-   await dealer.board(element('game-board'),next.seat,next.actor,next.handCounts.length)
+   await dealer.board(element('game-board'),next.seat,next.starter??next.actor,next.handCounts.length)
    if(token===generation)render(next,false)
    return
   }

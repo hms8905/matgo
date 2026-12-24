@@ -4,6 +4,24 @@ export const roomSize=r=>[3,4].includes(r?.size)?r.size:2
 export const slotsOf=r=>guestSlots.slice(0,roomSize(r)-1)
 export const guestCount=r=>r?slotsOf(r).filter(k=>r[k]).length:0
 export const full=r=>!!r&&guestCount(r)===roomSize(r)-1
+export const liveJoin=r=>roomSize(r)>2&&r?.liveJoin===true
+export const guestAt=(r,i)=>i>0?r?.[guestSlots[i-1]]:null
+export const pendingAt=(r,i)=>guestAt(r,i)?.pending===true
+export const reservationCount=r=>r?slotsOf(r).filter(k=>r[k]?.pending===true).length:0
+export const joinable=r=>!!r&&!full(r)&&(r.status==='waiting'||(liveJoin(r)&&r.status==='playing'))
+export const queueWanted=r=>r?.mode==='auto'&&joinable(r)
+export const AUTO_FILL_MS=15000
+// Full tables start immediately; only a new multi-player auto room can start after two humans wait.
+export function autoFillDeadline(r,previous=0,now=Date.now()){
+ return liveJoin(r)&&r.mode==='auto'&&r.status==='waiting'&&guestCount(r)>0&&!full(r)?previous||now+AUTO_FILL_MS:0
+}
+export function pendingPromotions(r,m){
+ if(!liveJoin(r)||r.status!=='advancing')return []
+ return slotsOf(r).flatMap((slot,i)=>{
+  const player=r[slot],id=i+1
+  return player?.pending&&m.players?.[id]?.ai?[{slot,id,uid:player.uid,name:player.name}]:[]
+ })
+}
 // Keep the original 맞고 queue so old clients can never see 3/4-player rooms.
 export const waitQueue=n=>n===3||n===4?'waitingGostop/'+n:'waiting'
 export const modeName=n=>n===2?'1:1 맞고':n+'인 고스톱'
@@ -39,7 +57,7 @@ export function applyGuestBatch(model,match,room,commands){
  let applied=false,round=match.s
  for(const [uid,c] of batch){
   const k=seatOf(room,uid)
-  if(!k||match.players?.[k]?.ai)continue
+  if(!k||match.players?.[k]?.ai||pendingAt(room,k)||guestAt(room,k)?.leaving)continue
   try{
    const a=JSON.parse(c.action)
    if(applied&&(!ending||a?.type!=='ready'||match.s!==round||match.join))continue

@@ -2,14 +2,14 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const src=fs.readFileSync(__dirname+'/../src/online/firebase.js','utf8').replace(/^import .*$/gm,'').replace('export async function connect','async function connect')
 const session=fs.readFileSync(__dirname+'/../src/online/session.js','utf8').replace(/^export /gm,'')
 const calls=[],writes=[],disconnected=[],db={},auth={currentUser:{uid:'host'},authStateReady:async()=>{}},data={}
-let conflicting=false
-const sandbox={firebaseConfig:{},initializeApp:()=>({}),getAuth:()=>auth,setPersistence:async()=>{},browserSessionPersistence:{},getDatabase:()=>db,ref:(...args)=>{
+let conflicting=false,legacyRules=false,randomByte=0
+const sandbox={crypto:{getRandomValues:a=>a.fill(randomByte++)},firebaseConfig:{},initializeApp:()=>({}),getAuth:()=>auth,setPersistence:async()=>{},browserSessionPersistence:{},getDatabase:()=>db,ref:(...args)=>{
  assert.equal(args[0],db)
  if(args.length>1)assert(args[1], 'SDK rejects empty path; omit the path argument for root')
  return {isRoot:args.length===1,path:args[1]}
 },get:async r=>({val:()=>data[r.path]??null,forEach:fn=>Object.entries(data[r.path]||{}).forEach(([key,value])=>fn({key,val:()=>value}))}),
 query:r=>r,orderByChild:()=>{},startAt:()=>{},limitToFirst:()=>{},
-set:async(r,v)=>{writes.push([r.path,v]);data[r.path]=v},
+set:async(r,v)=>{if(legacyRules&&v?.liveJoin)throw Error('PERMISSION_DENIED');writes.push([r.path,v]);data[r.path]=v},
 remove:async r=>{delete data[r.path];writes.push([r.path,null])},
 onDisconnect:r=>({remove:async()=>disconnected.push(r.path),cancel:async()=>disconnected.push('cancel:'+r.path)}),
 serverTimestamp:()=>123,
@@ -21,6 +21,13 @@ runTransaction:async(r,fn,options)=>{
 }}
 ;(async()=>{
  const api=await vm.runInNewContext(session+'\n'+src+'\nconnect()',sandbox)
+ // V29 room creation and safe fallback when V28 rules are still published.
+ let codeCreated=await api.create('Host','auto',{},3)
+ assert.equal(data['rooms/'+codeCreated].liveJoin,true)
+ legacyRules=true;codeCreated=await api.create('Host','auto',{},4)
+ assert.equal(data['rooms/'+codeCreated].size,4)
+ assert.equal(data['rooms/'+codeCreated].liveJoin,undefined)
+ legacyRules=false
  const views={'views/TESTCODE/host':{rev:0,payload:'{}'},'views/TESTCODE/guest':{rev:0,payload:'{}'}}
  await api.patch(views)
  assert.equal(calls[0],views)
@@ -63,6 +70,32 @@ runTransaction:async(r,fn,options)=>{
  await assert.rejects(api.join('DDDDDD44','name',3),/다른 대전 유형/)
  assert.equal(await api.join('BBBBBB22','name',3),'BBBBBB22')
  assert.equal(writes.at(-1)[0],'rooms/BBBBBB22/guest2')
+ // Live rooms accept pending reservations, but older/locked/other-mode rooms do not.
+ const code='LIVE1234'
+ data['rooms/'+code]={host:'other',mode:'auto',size:4,status:'playing',liveJoin:true,created:4,guest:{uid:'another'}}
+ data['waitingGostop/4']={other:{code}}
+ assert.equal((await api.candidates(4)).map(c=>c.code).join(','),code)
+ assert.equal(await api.join(code,'Late',4),code)
+ assert.equal(writes.at(-1)[0],'rooms/'+code+'/guest2')
+ assert.equal(writes.at(-1)[1].pending,true)
+ data['rooms/'+code].guest2={uid:'host',name:'Late',pending:true}
+ assert(await api.leaveWaiting(code))
+ assert.equal(calls.at(-1)['rooms/'+code+'/guest2'],null)
+ data['rooms/'+code].guest2={uid:'host',name:'Late'}
+ assert(await api.requestLeave(code))
+ assert.equal(writes.at(-1)[0],'rooms/'+code+'/guest2/leaving')
+ assert.equal(writes.at(-1)[1],true)
+ data['rooms/'+code].status='advancing'
+ await api.activate(code,[{slot:'guest2',uid:'host',name:'Late'}])
+ assert.equal(calls.at(-1)['rooms/'+code+'/status'],'playing')
+ assert.equal(calls.at(-1)['rooms/'+code+'/guest2'].uid,'host')
+ assert(!calls.at(-1)['rooms/'+code+'/guest2'].pending)
+ data['rooms/'+code+'/guest2']={uid:'host',name:'Late'}
+ assert(!await api.releasePlaying(code,'guest2','old'))
+ assert(await api.releasePlaying(code,'guest2','host'))
+ assert.equal(calls.at(-1)['views/'+code+'/host'],null)
+ assert.equal(calls.at(-1)['commands/'+code+'/host'],null)
+ assert.equal(calls.at(-1)['presence/'+code+'/host'],null)
  const raw=JSON.parse(fs.readFileSync(__dirname+'/../database.rules.json','utf8')).rules
  assert(raw.waitingGostop.$size.$uid['.validate'].includes("$size === '3'"))
  assert(raw.waitingGostop.$size.$uid['.validate'].includes("$size === '4'"))

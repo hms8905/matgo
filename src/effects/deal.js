@@ -10,7 +10,7 @@ function dealSequence(hands,field,extra=[]){
 }
 function isNewDeal(previous,next){
  if(!next)return false
- if(!previous)return next.rev===0
+ if(!previous)return next.rev===0||next.entry===true
  if(next.rev!==previous.rev+1)return false
  return previous.round!==next.round||previous.phase==='end'&&previous.ready?.some(Boolean)&&!next.ready?.some(Boolean)
 }

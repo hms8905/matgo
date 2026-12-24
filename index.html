@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>달빛맞고 V19</title>
-<link rel="stylesheet" href="src/style.css?v=19">
+<title>달빛맞고 V20</title>
+<link rel="stylesheet" href="src/style.css?v=20">
 </head>
 <body>
 <main>
-<header><div class="brand"><span>☾</span><div><h1><span id="game-title">달빛맞고</span> <span class="version">V19</span></h1><small id="game-subtitle">유나와 함께하는 화투 한 판</small></div></div><nav><a id="mode-switch" class="online-link mode-switch" href="?mode=gostop&v=19">고스톱</a><a id="four-link" class="online-link" href="?mode=four&v=19">4인 고스톱</a><a id="online-link" class="online-link" href="online.html?v=19">온라인 대전</a><button id="guide" aria-pressed="false">패 표시</button><button id="sound" aria-pressed="true">효과음 켜짐</button><button id="new">새 판</button><button id="settings-open" aria-label="게임 규칙 설정">설정</button><button id="rules-open" aria-label="게임 규칙">?</button></nav></header>
+<header><div class="brand"><span>☾</span><div><h1><span id="game-title">달빛맞고</span> <span class="version">V20</span></h1><small id="game-subtitle">유나와 함께하는 화투 한 판</small></div></div><nav><a id="mode-switch" class="online-link mode-switch" href="?mode=gostop&v=20">고스톱</a><a id="four-link" class="online-link" href="?mode=four&v=20">4인 고스톱</a><a id="online-link" class="online-link" href="online.html?v=20">온라인 대전</a><button id="guide" aria-pressed="false">패 표시</button><button id="sound" aria-pressed="true">효과음 켜짐</button><button id="new">새 판</button><button id="settings-open" aria-label="게임 규칙 설정">설정</button><button id="rules-open" aria-label="게임 규칙">?</button></nav></header>
 <article>
 <aside><img id="art" src="assets/expressions/neutral.webp" alt="유나 녹스"><div class="character-shade"></div><div class="character-info"><div class="identity"><span class="avatar-dot"></span><h2 id="character-name">유나 녹스</h2></div><p id="voice" aria-live="polite"></p><button id="record" aria-haspopup="dialog"></button><small id="four-summary" hidden></small></div></aside>
 <section id="game-board" class="table" aria-label="맞고 경기"></section>
 </article>
 <details id="rules"><summary>규칙과 조작법</summary><p>각자 100P로 시작합니다. 승자의 최종 점수만큼 상대 잔액에서 가져갑니다. 나가리는 승패 점수 정산이 없으며, 특수 보상은 발생 즉시 지급되어 판을 취소해도 유지합니다. 한쪽이 0P면 대결 종료, 다음 대결은 각자 100P로 다시 시작합니다.</p><p>같은 월의 패를 맞추세요. 금색 테두리는 맞출 수 있는 패입니다. 바닥에 같은 월이 두 장이면 한 장을 직접 고릅니다. 세 장이면 모두 가져갑니다. 뒤집기는 자동입니다.</p><p>3광은 3점(비광 포함 2점), 4광은 4점, 5광은 15점. 열끗과 띠는 5장부터, 피는 10장부터 1점씩입니다. 고도리·홍단·청단·초단의 추가 점수는 설정에서 변경할 수 있습니다.</p><p>고/스톱 기준, 고 보너스, 박, 특수 규칙, 조커는 설정에서 변경합니다. 적용하면 새 판이 시작됩니다. 흔들기·폭탄은 설정에서 활성화할 수 있습니다. 조건을 만족하는 손패를 누르면 발동 또는 일반 내기를 선택할 수 있습니다. 흔들기는 세 장을 공개하고 선택한 한 장을 즉시 냅니다. 총통은 즉시 승리 또는 계속 진행을 선택합니다. 국진 획득 시 열끗/쌍피 용도를 한 번 선택합니다. 첫뻑·연뻑·첫따닥 보상은 즉시 지급됩니다. 삼뻑은 설정 점수로 승리하며, 나가리 배수는 다음 판에 이어집니다. 마지막 패에서 기준을 넘으면 자동 스톱합니다.</p></details>
 <details id="gostop-rules" hidden><summary>3인 고스톱 규칙</summary><p>3인 각 7장, 바닥 6장, 기본 3점부터 고/스톱. 각 100P, 총 300P. 승리하면 두 패자에게 각각 정산하며 잔액보다 많이 차감하지 않습니다. 어느 한 사람이 0P가 되면 대결을 끝내고 최고 잔액을 최종 승자로 표시합니다.</p><p>피박은 승자가 10피 이상이고 각 패자가 설정한 피박 기준(기본 5피 이하)에 해당할 때 각각 ×2. 광박은 승자가 3광 이상이고 해당 패자가 0광일 때 ×2. 멍박은 승자 열끗 7장 이상. 한 패자만 고를 선언했다면 두 패자의 몫을 부담하며, 두 패자 모두 고를 했다면 각각 자신의 몫을 정산합니다. 고박은 설정에서 끌 수 있습니다.</p><p>1고 +1점, 2고 +2점, 3고부터 매번 ×2. 3고 이후 앞선 가산점을 유지하는 방식은 설정에서 선택할 수 있습니다. 나가리는 다음 판 배수. 총통 5점, 삼뻑 3점, 첫뻑·연뻑 3/6/9P, 첫따닥 3P가 기본이며 각각 설정할 수 있습니다.</p><p>폭탄, 쪽, 따닥, 쓸, 뻑 회수는 두 상대 각각 피 1장, 자뻑 회수는 각각 2장까지 가져옵니다. 특수 보상은 두 상대 각각 부담합니다. 허당·수류탄은 적용하지 않습니다. 외면·쇼당·광팔기는 이번 3인 모드에 포함되지 않습니다.</p></details>
-<dialog id="four-choice" aria-labelledby="four-title"><h2 id="four-title">4인 고스톱 · 참가 여부</h2><p>바닥 공개패</p><div id="four-field" class="row"></div><p>내 손패 (7장)</p><div id="four-hand" class="row"></div><p>참가하지 않으면 이번 판을 관전합니다. 자진 포기는 광값이 지급되지 않습니다.</p><div class="preset-row"><button id="four-join">참가</button><button id="four-pass">포기</button></div></dialog><dialog id="special-choice" aria-labelledby="special-title" aria-describedby="special-desc"></dialog>
+<dialog id="four-choice" aria-labelledby="four-title"><h2 id="four-title">4인 고스톱 · 참가 여부</h2><div id="four-deal-note" role="status"></div><div id="four-deal-source" aria-label="패 더미"></div><div id="four-deal-seats"></div><p>바닥 공개패</p><div id="four-field" class="row"></div><p>내 손패 (7장)</p><div id="four-hand" class="row"></div><p id="four-instructions">참가하지 않으면 이번 판을 관전합니다. 자진 포기는 광값이 지급되지 않습니다.</p><div class="preset-row"><button id="four-join">참가</button><button id="four-pass">포기</button></div><div id="four-deal-motion" aria-hidden="true"></div></dialog><dialog id="special-choice" aria-labelledby="special-title" aria-describedby="special-desc"></dialog>
 <dialog id="box"><form method="dialog"><button>닫기</button></form><div id="history"></div></dialog>
 <dialog id="settings" aria-labelledby="settings-title">
  <form id="rule-form">
@@ -32,24 +32,25 @@
 </dialog>
 <div id="motion" aria-hidden="true"></div>
 </main>
-<script src="src/engine.js?v=19"></script>
+<script src="src/engine.js?v=20"></script>
 <script src="assets/hwatu-art.js"></script>
 <script src="assets/hwatu-classic.js"></script>
 <script src="src/cards.js"></script>
-<script src="src/core/settlement.js?v=19"></script>
-<script src="src/core/match-view.js?v=19"></script>
-<script src="src/components/board.js?v=19"></script>
-<script src="src/components/settings.js?v=19"></script>
-<script src="src/components/special.js?v=19"></script>
-<script src="src/components/report.js?v=19"></script>
-<script src="src/components/gallery.js?v=19"></script>
-<script src="src/effects/sound.js?v=19"></script>
-<script src="src/effects/motion.js?v=19"></script>
-<script src="src/effects/decision.js?v=19"></script>
-<script src="src/ledger.js?v=19"></script>
-<script src="src/core/gostop-ledger.js?v=19"></script>
-<script src="src/character.js?v=19"></script>
-<script src="src/core/four-table.js?v=19"></script>
-<script src="src/game.js?v=19"></script>
+<script src="src/core/settlement.js?v=20"></script>
+<script src="src/core/match-view.js?v=20"></script>
+<script src="src/components/board.js?v=20"></script>
+<script src="src/components/settings.js?v=20"></script>
+<script src="src/components/special.js?v=20"></script>
+<script src="src/components/report.js?v=20"></script>
+<script src="src/components/gallery.js?v=20"></script>
+<script src="src/effects/sound.js?v=20"></script>
+<script src="src/effects/motion.js?v=20"></script>
+<script src="src/effects/deal.js?v=20"></script>
+<script src="src/effects/decision.js?v=20"></script>
+<script src="src/ledger.js?v=20"></script>
+<script src="src/core/gostop-ledger.js?v=20"></script>
+<script src="src/character.js?v=20"></script>
+<script src="src/core/four-table.js?v=20"></script>
+<script src="src/game.js?v=20"></script>
 </body>
 </html>

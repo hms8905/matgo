@@ -1,4 +1,4 @@
-import {onlineMotion} from './motion.js?v=16.1'
+import {onlineMotion} from './motion.js?v=20'
 const $=id=>document.getElementById(id)
 const e=engine(),model=onlineModel(e),policy=pointPolicy(),sounds=createGameSound()
 mountGameBoard($('game-board'));mountRuleSettings($('host-rules'))
@@ -30,6 +30,7 @@ function render(v=presented||view,locked=false){
  board.render(v,{names:names(),locked:!can,onReport:report})
  $('buttons').replaceChildren()
  if(v.phase==='end'){const ready=v.ready[i];btn(ready?'상대 응답 대기':v.matchOver?'100P로 재대결':'다음 판 준비',()=>send({type:'ready'}),$('buttons'),ready||!connected||locked);$('status').textContent=v.result+(v.ready[j]?' · 상대 준비 완료':'')}
+ else if(v.phase==='deal')$('status').textContent='패를 나누는 중…'
  else if(v.phase==='motion')$('status').textContent='패 이동 중…'
  else if(v.phase==='play'){if(can)for(const a of v.actions.filter(a=>a.type!=='bomb-draw')){const b=btn(a.month+'월 '+(a.type==='bomb'?'폭탄':'흔들기'),()=>picker.open(a));b.className='special-action';b.setAttribute('aria-haspopup','dialog')}$('status').textContent=own?'내 차례':'상대 차례'}
  else if(v.phase==='pick')$('status').textContent=own?'같은 월 바닥패 중 한 장 선택':'상대가 패를 선택하는 중'
@@ -47,7 +48,7 @@ function accept(next){
  if(!next||view&&next.rev<view.rev)return
  if(view&&next.rev===view.rev){if(!motionBusy)render();return}
  picker?.cancel();if(view&&next.round!==view.round&&$('box').open)$('box').close();view=next;actionPending=0
- if(!presented){presented=next;render();return}
+ if(!presented&&!motionBusy&&next.rev!==0){presented=next;render();return}
  presentationQueue.push(next);drainPresentation()
 }
 async function drainPresentation(){
@@ -226,7 +227,7 @@ for(const id of ['field','hand'])$(id).onclick=ev=>{
  if(action)picker.open(action,c);else send({type:id==='hand'?'card':'pick',id:cardId})
 }
 for(const [id,local] of [['me-piles',true],['ai-piles',false]]){
- const el=$(id);el.onclick=()=>{if(!presented||!board)return;const k=local?seat:1-seat,h=$('history');h.className='';h.replaceChildren();const title=document.createElement('h3');title.textContent=names()[k]+'의 먹은 패';const row=document.createElement('div');row.className='row';row.innerHTML=presented.won[k].map(c=>board.card(c)).join('')||'아직 없어요';h.append(title,row);$('box').showModal()}
+ const el=$(id);el.onclick=()=>{if(!presented||!board||motionBusy)return;const k=local?seat:1-seat,h=$('history');h.className='';h.replaceChildren();const title=document.createElement('h3');title.textContent=names()[k]+'의 먹은 패';const row=document.createElement('div');row.className='row';row.innerHTML=presented.won[k].map(c=>board.card(c)).join('')||'아직 없어요';h.append(title,row);$('box').showModal()}
  el.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();el.click()}}
 }
 $('guide').onclick=()=>{const on=document.body.classList.toggle('show-labels');$('guide').setAttribute('aria-pressed',String(on))}

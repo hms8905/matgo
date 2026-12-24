@@ -1,6 +1,6 @@
 // Client-side visual playback of public, revisioned host motion frames.
 export function onlineMotion({art,cards,element,sounds,names}){
- const layer=element('online-motion'),fx=element('special-effect'),flights=createCardFlight(layer),decision=createDecisionEffect(element('decision-effect'))
+ const layer=element('online-motion'),fx=element('special-effect'),flights=createCardFlight(layer),dealer=createDealMotion(layer),decision=createDecisionEffect(element('decision-effect'))
  let generation=0
  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
  const rect=el=>{if(!el)return null;const r=el.getBoundingClientRect();return r.width&&r.height?{left:r.left,top:r.top,width:r.width,height:r.height}:null}
@@ -22,7 +22,7 @@ export function onlineMotion({art,cards,element,sounds,names}){
   return null
  }
  function cancel(){
-  generation++;decision.cancel();flights.cancel();fx.hidden=true;fx.replaceChildren()
+  generation++;decision.cancel();flights.cancel();dealer.cancel();fx.hidden=true;fx.replaceChildren()
   document.querySelectorAll('#match .motion-target').forEach(el=>el.classList.remove('motion-target'))
  }
  function duration(f){return f.kind==='shake'?640:f.kind==='bomb'?590:f.kind==='draw'?490:f.moves.length?410:0}
@@ -41,6 +41,12 @@ export function onlineMotion({art,cards,element,sounds,names}){
  }
  async function run(previous,next,render){
   const token=generation,frames=next.motion?.rev===next.rev?next.motion.frames:[]
+  if(isNewDeal(previous,next)){
+   render({...next,phase:'deal',actions:[],pending:null},true)
+   await dealer.board(element('game-board'),next.seat,next.actor,next.handCounts.length)
+   if(token===generation)render(next,false)
+   return
+  }
   if(!previous||previous.round!==next.round||next.rev!==previous.rev+1||!frames?.length){render(next,false);return}
   for(const f of frames){
    if(token!==generation)return

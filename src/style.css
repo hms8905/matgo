@@ -345,3 +345,22 @@ aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a
 .four-mode .opponent-row #four-summary{grid-column:1/-1;line-height:1.15;text-align:center;padding:4px 6px;background:#102e29;border-radius:5px}
 
 #skip-spectator{padding:2px 8px;min-height:24px;font-size:12px;margin-left:5px;background:#785132;border-color:#e4bf82;color:#fff2cb}
+
+/* Opening deal: real card destinations reserve their layout while in flight. */
+.deal-pending{visibility:hidden!important}
+#four-deal-motion{position:fixed;inset:0;pointer-events:none;z-index:10;overflow:hidden}
+#four-deal-source{width:32px;height:46px;margin:4px auto 8px;background:repeating-linear-gradient(45deg,#8a303d 0 3px,#aa4750 3px 6px);border:2px solid #f5d6a4;border-radius:4px;box-shadow:2px 3px 0 #e5cba3,4px 5px 0 #742c34}
+#four-deal-seats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#four-deal-seats>div{text-align:center;min-width:0;background:#213e36;border-radius:6px;padding:4px}
+#four-deal-seats strong{font-size:12px}
+#four-deal-seats .row{padding:3px;gap:2px;flex-wrap:nowrap}
+#four-deal-seats .card{width:clamp(9px,2.4vw,21px);border-radius:2px}
+#four-choice .deal-back{background:repeating-linear-gradient(45deg,#8a303d 0 3px,#aa4750 3px 6px);border:1px solid #edcf9c}
+#four-choice #four-field .card{width:clamp(25px,7vw,46px)}
+#four-choice #four-hand .card{width:clamp(28px,8vw,55px)}
+#four-choice #four-field,#four-choice #four-hand{padding:5px;gap:4px}
+#four-choice #four-instructions{font-size:12px}
+#four-choice #four-deal-note{text-align:center;color:#ffe1a4;font-size:13px;margin:3px 0}
+@media(orientation:landscape) and (max-height:640px) and (max-width:1200px){.dealing-board .backrow{display:flex;height:12px}.dealing-board .backrow i{width:8px;height:12px}}
+#four-choice [hidden]{display:none!important}
+@media(max-height:480px){#four-choice{max-height:calc(100dvh - 12px)}#four-choice #four-deal-source{height:28px;width:19px}#four-choice #four-hand .card,#four-choice #four-field .card{width:25px}#four-choice p{margin:2px 0}#four-deal-seats .row{padding:1px}#four-deal-seats .card{width:10px}}

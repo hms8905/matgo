@@ -293,3 +293,40 @@ aside[data-character=kai] .character-shade{background:linear-gradient(0deg,#101c
 aside[data-character=kai] .avatar-dot{background:#a4d9eb;box-shadow:0 0 12px #8be7ffa0}
 @media(max-width:900px),(max-height:640px) and (max-width:1200px){.opponent-choice{grid-template-columns:minmax(30px,48px) minmax(0,1fr);gap:5px}.opponent-choice strong{font-size:12px}.opponent-choice small{font-size:10px}aside[data-character=kai] .character-shade{background:linear-gradient(90deg,transparent 15%,#172d40ce 28%,#172d40 47%)}}
 @media(orientation:landscape) and (max-height:640px) and (max-width:1200px){aside[data-character=kai] .character-shade{background:linear-gradient(0deg,#101c2ef2 0%,#172d40b8 32%,transparent 66%)}}
+
+/* 3-in Go-Stop: dual opponent seats, the existing shared playing surface. */
+.gostop-mode .opponent-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-width:0}
+.gostop-mode .opponent-row .seat{min-width:0;display:flex;flex-direction:column;gap:3px}
+.gostop-mode .opponent-row .score{gap:3px;flex-wrap:wrap;justify-content:space-between}
+.gostop-mode .opponent-row .score strong{font-size:14px}
+.gostop-mode .opponent-row .score .stats{display:none}
+.gostop-mode .opponent-row .round-score>span{display:none}
+.gostop-mode .opponent-row .piles{gap:3px;padding:3px;min-height:50px}
+.gostop-mode .opponent-row .pile{min-width:0;padding:2px}
+.gostop-mode .opponent-row .pile .card{width:19px;margin-right:-10px}
+.gostop-mode .opponent-row .pile-cards{height:29px}
+.gostop-mode .score.active-turn{background:#d2ae5f2c;outline:1px solid #e1c47e;border-radius:6px}
+.gostop-mode .three-choices select{width:100%;min-width:0;color:var(--cream);background:#382b3c;border:1px solid #846d77;border-radius:4px;font-size:11px;padding:4px}
+.three-balances{grid-template-columns:repeat(3,minmax(0,1fr))}
+.three-balances strong{font-size:20px}
+.payment-list{padding-left:20px;font-size:13px}
+.gostop-mode #rules{display:none}
+.gostop-mode #gostop-rules[hidden]{display:none}
+#mode-switch{background:#214d47;border-color:#81b4a9}
+@media(max-width:900px),(max-height:640px) and (max-width:1200px){
+ .gostop-mode .opponent-row{gap:4px}
+ .gostop-mode .opponent-row .score strong{font-size:12px}
+ .gostop-mode .opponent-row .score .difficulty-label{display:none}
+ .gostop-mode .opponent-row .score .wallet{padding:2px 3px}
+ .gostop-mode .opponent-row .score .wallet span{display:none}
+ .gostop-mode .opponent-row .score .wallet b{font-size:13px}
+ .gostop-mode .opponent-row .round-score b{font-size:14px}
+ .gostop-mode .opponent-row .go-badge{font-size:8px;padding:1px 2px;margin:0}
+ .gostop-mode .opponent-row .piles{min-height:32px;gap:2px;padding:2px}
+ .gostop-mode .opponent-row .pile .card{width:12px;margin-right:-6px}
+ .gostop-mode .opponent-row .pile-cards{height:19px}
+ .gostop-mode .opponent-row .backrow{min-height:12px;height:16px}
+ .gostop-mode .opponent-row .backrow i{width:9px;height:13px}
+}
+@media(max-width:450px){header{height:auto;min-height:36px;flex-wrap:wrap}nav{flex-wrap:wrap;gap:3px}nav button,.online-link{padding:3px 5px;font-size:10px;min-height:25px}.brand h1{font-size:16px}.gostop-mode .opponent-row .pile>span{font-size:8px}}
+#online-link[hidden],#single-personality[hidden]{display:none!important}

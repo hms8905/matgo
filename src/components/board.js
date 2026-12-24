@@ -1,6 +1,7 @@
 // Shared board markup and renderer. Only the current player's hand is accepted.
-function mountGameBoard(root){root.innerHTML=`
- <div class="seat opponent"><div id="ai" class="score"></div><div id="backs" class="backrow"></div><div id="ai-piles" class="piles" tabindex="0" role="button" aria-label="상대가 획득한 패 자세히 보기"></div></div>
+function mountGameBoard(root,playerCount=2){root.innerHTML=`
+ ${playerCount===3?'<div class="opponent-row">':''}<div class="seat opponent"><div id="ai" class="score"></div><div id="backs" class="backrow"></div><div id="ai-piles" class="piles" tabindex="0" role="button" aria-label="상대가 획득한 패 자세히 보기"></div></div>
+ ${playerCount===3?'<div class="seat opponent"><div id="ai2" class="score"></div><div id="backs2" class="backrow"></div><div id="ai2-piles" class="piles" tabindex="0" role="button" aria-label="두 번째 상대가 획득한 패 자세히 보기"></div></div></div>':''}
  <div class="play-area">
   <div class="deck-wrap"><div id="deck" class="deck" aria-label="뒤집을 패"></div><span id="deck-count"></span></div>
   <div id="field" class="field row" aria-label="바닥패"></div>
@@ -52,19 +53,20 @@ function createBoardUI({e,art,getSkin,getRules}){
  }
 
  function render(v,{names=['나','상대'],difficulty=null,locked=false,onReport=()=>{}}={}){
-  const i=v.seat,j=1-i,mine=!locked&&v.actor===i&&v.phase==='play',pick=!locked&&v.actor===i&&v.phase==='pick'
-  for(const [k,side] of [[i,'me'],[j,'ai']]){
+  const i=v.seat,opponents=v.won.map((_,k)=>k).filter(k=>k!==i),j=opponents[0],mine=!locked&&v.actor===i&&v.phase==='play',pick=!locked&&v.actor===i&&v.phase==='pick'
+  for(const [k,side] of [[i,'me'],...opponents.map((k,n)=>[k,n?'ai2':'ai'])]){
    const a=e.score(v.won[k],v.rules),name=escape(names[k])
-   $(side).innerHTML=`<strong title="${name}">${name}${k===j&&difficulty!==null?' <small class="difficulty-label">'+['하수','중수','고수'][difficulty]+'</small>':''}</strong><button type="button" class="wallet" aria-label="${name} 포인트 ${Number(v.balance[k])||0}P, 결산 내역 열기"><span>포인트</span><b>${Number(v.balance[k])||0}<small>P</small></b></button><span class="stats">${(Number(v.handCounts[k])||0)+(Number(v.credits[k])||0)}장 남음</span><div class="round-score"><span>이번 판</span><b>${v.go[k]?'<span class="go go-badge">'+(Number(v.go[k])||0)+' GO</span>':''}<span class="go">${v.shakes?.[k]?.length?'×'+2**v.shakes[k].length:''}</span>${Number(a.total)||0}점</b></div>`
+   $(side).innerHTML=`<strong title="${name}">${name}${k!==i&&difficulty!==null?' <small class="difficulty-label">'+['하수','중수','고수'][difficulty]+'</small>':''}</strong><button type="button" class="wallet" aria-label="${name} 포인트 ${Number(v.balance[k])||0}P, 결산 내역 열기"><span>포인트</span><b>${Number(v.balance[k])||0}<small>P</small></b></button><span class="stats">${(Number(v.handCounts[k])||0)+(Number(v.credits[k])||0)}장 남음</span><div class="round-score"><span>이번 판</span><b>${v.go[k]?'<span class="go go-badge">'+(Number(v.go[k])||0)+' GO</span>':''}<span class="go">${v.shakes?.[k]?.length?'×'+2**v.shakes[k].length:''}</span>${Number(a.total)||0}점</b></div>`
    $(side).querySelector('.wallet').onclick=onReport
+   $(side).classList.toggle('active-turn',v.won.length===3&&v.phase!=='end'&&v.actor===k)
    $(side+'-piles').innerHTML=piles(v.won[k],[a.g,a.t,a.r,a.p])
   }
-  $('backs').innerHTML='<i></i>'.repeat(v.handCounts[j])+'<i class="bomb-back" title="폭탄패">폭</i>'.repeat(v.credits[j])
+  opponents.forEach((k,n)=>{$(n?'backs2':'backs').innerHTML='<i></i>'.repeat(v.handCounts[k])+'<i class="bomb-back" title="폭탄패">폭</i>'.repeat(v.credits[k])})
   $('deck-count').textContent=v.deckCount+'장';$('deck').classList.toggle('empty',!v.deckCount)
   const sorted=a=>a.slice().sort((a,b)=>a.id-b.id),actions=mine?v.actions:[],byMonth=new Map(actions.filter(a=>a.month&&['shake','bomb'].includes(a.type)).map(a=>[a.month,a.type])),groups=new Map()
   for(const c of sorted(v.field)){if(!groups.has(c.m))groups.set(c.m,[]);groups.get(c.m).push(c)}
   $('field').innerHTML=[...groups.values()].map(group=>{
-   const m=Number(group[0].m),owner=v.ppukOwners?.[m],stack=group.length===3&&owner!==undefined,ownerLabel=owner===-1?'바닥 뻑':owner===i?'내 뻑':escape(names[j])+' 뻑',extras=v.ppukBonuses?.[m]||[]
+   const m=Number(group[0].m),owner=v.ppukOwners?.[m],stack=group.length===3&&owner!==undefined,ownerLabel=owner===-1?'바닥 뻑':owner===i?'내 뻑':escape(names[owner]||'상대')+' 뻑',extras=v.ppukBonuses?.[m]||[]
    return '<div class="field-group'+(stack?' ppuk-stack':'')+'"'+(stack?' title="'+m+'월 '+ownerLabel+' 3장"':'')+'>'+[...group,...extras].map(c=>{const ok=pick&&v.pending?.a.some(x=>x.id===c.id);return card(c,ok,ok)}).join('')+(stack?'<span class="ppuk-marker">'+ownerLabel+'</span>':'')+'</div>'
   }).join('')+(v.pending?'<div class="field-group">'+card(v.pending.c,false,true)+'</div>':'')
   $('hand').innerHTML=sorted(v.hand).map(c=>card(c,mine,mine&&(!c.m||v.field.some(f=>f.m===c.m)),byMonth.get(c.m))).join('')+Array.from({length:v.credits[i]},()=>mine?'<button type="button" class="card bomb-card" data-bomb-draw aria-label="폭탄패 사용, 덱에서 한 장 뒤집기"><b>폭탄패</b><small>뒤집기</small></button>':'<span class="card bomb-card"><b>폭탄패</b></span>').join('')

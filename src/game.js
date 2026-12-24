@@ -1,7 +1,11 @@
 async function game(){
  const $=id=>document.getElementById(id)
- mountGameBoard($('game-board'))
- const e=engine(),contract=matchContract(e)
+ const three=new URLSearchParams(location.search).get('mode')==='gostop',playerCount=three?3:2
+ document.body.classList.toggle('gostop-mode',three)
+ $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=18':'?mode=gostop&v=18'
+ if(three){$('game-title').textContent='달빛고스톱';document.title='달빛고스톱 V18';$('online-link').hidden=true}
+ mountGameBoard($('game-board'),playerCount)
+ const e=engine(playerCount),contract=matchContract(e)
  const {deal,act,ai,aiGo,aiGukjin,score,cards,defaults,options,special,specialForCard,remaining}=e
  let cardSkin='classic'
  try{if(localStorage.getItem('moonlit-card-skin-v13')==='anime')cardSkin='anime'}catch{}
@@ -10,23 +14,26 @@ async function game(){
  const art=createSkinArt(legacyArt,classicArt,()=>cardSkin)
  const portrait=$('art')
  let characterId='yuna'
- try{characterId=normalizeCharacter(localStorage.getItem('moonlit-opponent-v17'))}catch{}
+ if(!three)try{characterId=normalizeCharacter(localStorage.getItem('moonlit-opponent-v17'))}catch{}
  const profileKey=id=>id==='yuna'?'moonlit-character-v12':'moonlit-personality-'+id+'-v17'
  function savedPersonality(id){let p;try{p=localStorage.getItem(profileKey(id))}catch{}return characterProfile(id,p)}
  let personality=savedPersonality(characterId),character=createCharacter(personality,Math.random,characterId)
  let portraitCache=new Map(),currentMood='',portraitRevision=0,neutralPortrait=''
- const title=['나',characterCatalog[characterId].short]
+ const title=three?['나','유나','카이']:['나',characterCatalog[characterId].short]
+ const aiIds=['','yuna','kai'],aiCharacters=three?aiIds.map(id=>id?createCharacter(savedPersonality(id),Math.random,id):null):[]
+ const caches=new Map();let shownSeat=1
  function loadCharacter(){
-  const c=characterCatalog[characterId];title[1]=c.short
-  portraitRevision++;currentMood='';portraitCache=new Map();neutralPortrait=c.art.neutral
+  const c=characterCatalog[characterId];if(!three)title[1]=c.short
+  portraitRevision++;currentMood='';portraitCache=caches.get(characterId)||new Map();neutralPortrait=c.art.neutral
   portrait.src=neutralPortrait;portrait.alt=c.name;portrait.dataset.mood='neutral'
-  $('character-name').textContent=c.name;$('game-subtitle').textContent=c.short+'와 함께하는 화투 한 판'
+  $('character-name').textContent=c.name;$('game-subtitle').textContent=three?'유나 · 카이와 3인 고스톱':c.short+'와 함께하는 화투 한 판'
   $('art').closest('aside').dataset.character=characterId
-  for(const [key,path] of Object.entries(c.art)){const img=new Image();img.src=path;portraitCache.set(key,img)}
+  if(!caches.has(characterId)){for(const [key,path] of Object.entries(c.art)){const img=new Image();img.src=path;portraitCache.set(key,img)}caches.set(characterId,portraitCache)}
  }
  loadCharacter()
- function express(event){
-  const {mood,line}=character.speak(event)
+ function express(event,seat=shownSeat){
+  if(three){if(seat!==1&&seat!==2)seat=shownSeat;shownSeat=seat;const id=aiIds[seat];if(id!==characterId){characterId=id;loadCharacter()}}
+  const {mood,line}=(three?aiCharacters[shownSeat]:character).speak(event)
   $('voice').textContent=line
   if(mood===currentMood)return
   currentMood=mood
@@ -37,11 +44,12 @@ async function game(){
  }
 
  let rules=options()
+ const ruleKey=three?'moonlit-gostop-rules-v18':'moonlit-rules-v10'
  try{
-  const saved=localStorage.getItem('moonlit-rules-v10')
+  const saved=localStorage.getItem(ruleKey)
   const old=JSON.parse(localStorage.getItem('moonlit-rules-v9')||'{}')
-  rules=options(saved?JSON.parse(saved):{...old,piBak:true,gwangBak:true,animalBak:true,goBak:true,jjok:true,ttadak:true,sweep:true})
-  if(!saved)localStorage.setItem('moonlit-rules-v10',JSON.stringify(rules))
+  rules=options(saved?JSON.parse(saved):three?defaults:{...old,piBak:true,gwangBak:true,animalBak:true,goBak:true,jjok:true,ttadak:true,sweep:true})
+  if(!saved)localStorage.setItem(ruleKey,JSON.stringify(rules))
  }catch{}
  const describe=c=>c.m?c.m+'월 '+c.k:'조커 '+rules.jokerPip+'피'
  const points=a=>score(a,rules)
@@ -51,12 +59,14 @@ async function game(){
  try{storage=window.localStorage}catch{}
  const opponentLedgers=new Map()
  function getLedger(id){if(!opponentLedgers.has(id))opponentLedgers.set(id,createLedger(storage,characterCatalog[id].short,id));return opponentLedgers.get(id)}
- let ledger=getLedger(characterId)
+ let ledger=three?createGostopLedger(storage,title):getLedger(characterId)
+ const balances=()=>three?ledger.data.balance:[ledger.data.mine,200-ledger.data.mine]
  const tally=()=>{const [w,l,d]=ledger.data.count;return w+'승 '+l+'패 '+d+'무'}
  const showPointReport=pointReport()
  function report(row){
   if(decisionBusy)return
   clearTimeout(timer)
+  if(three){gostopPointReport({row,data:ledger.data,names:title,saved:ledger.saved,next:s.phase==='end'?start:null,reset:()=>{ledger.reset();render();report()}});return}
   showPointReport({row,mine:ledger.data.mine,count:ledger.data.count,rows:ledger.data.rows,other:title[1],saved:ledger.saved,next:s.phase==='end'?start:null,nextLabel:ledger.over()?'100P로 다시 대결':'다음 판',reset:()=>{ledger.reset();render();report()}})
  }
  $('record').onclick=()=>report()
@@ -65,11 +75,11 @@ async function game(){
  const coreAct=(s,x)=>{const r=contract.resolve(s,contract.actor(s),contract.action(s,x));if(r.ok)act(s,r.x)}
  function render(){
   clearTimeout(timer)
-  const {mine,pick,actions}=board.render({...contract.board(s,0),balance:[ledger.data.mine,200-ledger.data.mine]},{names:title,difficulty:rules.difficulty,locked:decisionBusy,onReport:()=>report()})
+  const {mine,pick,actions}=board.render({...contract.board(s,0),balance:balances()},{names:title,difficulty:rules.difficulty,locked:decisionBusy,onReport:()=>report()})
   const last=s.log.at(-1)||'',ruleEvent=s.events.at(-1)||''
   $('log').textContent=ruleEvent|| (last.includes('획득')?last.split(' · ').at(-1):'')
   $('buttons').replaceChildren()
-  $('status').textContent=(s.result?s.result.replace(/^유나 승리/,title[1]+' 승리'):'')||(s.phase==='total'?'총통 · 계속할까요?':s.phase==='gukjin'?'국진패 용도를 선택하세요':pick?'맞출 바닥패를 선택하세요':s.phase==='draw'?'패를 뒤집습니다':s.turn?title[1]+' 차례':s.phase==='go'?'고를 부를까요?':'내 차례')+(s.phase!=='end'&&s.carry?' · 나가리 ×'+2**s.carry:'')+(s.phase!=='end'&&ruleEvent?' · '+ruleEvent.split(' · ')[0]:'')
+  $('status').textContent=(s.result?s.result.replace(/^유나 승리/,title[1]+' 승리').replace(/^상대 ([12]) 승리/,(_,i)=>title[Number(i)]+' 승리'):'')||(s.phase==='total'?title[s.totalOwner]+' 총통 · 계속할까요?':s.phase==='gukjin'?'국진패 용도를 선택하세요':pick?'맞출 바닥패를 선택하세요':s.phase==='draw'?'패를 뒤집습니다':s.turn?title[s.turn]+' 차례':s.phase==='go'?'고를 부를까요?':'내 차례')+(s.phase!=='end'&&s.carry?' · 나가리 ×'+2**s.carry:'')+(s.phase!=='end'&&ruleEvent?' · '+ruleEvent.split(' · ')[0]:'')
   $('record').textContent=tally()+' · 포인트 내역 ›'
   if(decisionBusy){$('status').textContent='고 · 스톱 선언';fitCards();return}
   if(s.phase==='end'){
@@ -104,7 +114,7 @@ async function game(){
    if(s.phase==='gukjin'){
     move(aiGukjin(s));return
    }
-   move(s.phase==='play'?ai(s):s.phase==='draw'?null:aiGo(s,ledger.data.mine))
+   move(s.phase==='play'?ai(s):s.phase==='draw'?null:aiGo(s,three?Math.min(...balances().filter((_,i)=>i!==s.turn)):ledger.data.mine))
   },s.phase==='draw'?drawDelay:1000)
  }
  const sounds=createGameSound(),{sound,specialSound,unlockAudio}=sounds
@@ -137,10 +147,12 @@ async function game(){
   flights.fly({src:art(cards[id]),from:start,target,via:center,duration:via?470:365})
  }
  function reactAfter(actor,phase,action,events,gained){
-  const key=characterReaction({actor,phase,nextPhase:s.phase,action,events,gained,
-   ownScore:points(s.won[1]).total,otherScore:points(s.won[0]).total,target:rules.target,
-   remaining:remaining(s,1)+remaining(s,0),winner:s.winner})
-  express(key)
+  const seat=three?(s.phase==='end'&&s.winner>0?s.winner:actor>0?actor:shownSeat):1
+  const winner=s.winner==null?s.winner:s.winner===seat?1:0
+  const key=characterReaction({actor:actor===seat?1:0,phase,nextPhase:s.phase,action,events,gained,
+   ownScore:points(s.won[seat]).total,otherScore:Math.max(...s.won.filter((_,i)=>i!==seat).map(a=>points(a).total)),target:rules.target,
+   remaining:s.hand.reduce((n,_,i)=>n+remaining(s,i),0),winner})
+  express(key,seat)
  }
  function move(x){
   if(s.phase==='end'||decisionBusy)return
@@ -148,7 +160,7 @@ async function game(){
   if(x?.type){
    if(!special(s).some(a=>a.type===x.type&&a.month===x.month))return
    const i=s.turn,phase=s.phase,old=positions(),group=s.hand[i].filter(c=>c.m===x.month)
-   const previous=new Set(s.won[i].map(c=>c.id)),backs=$('backs').getBoundingClientRect()
+   const previous=new Set(s.won[i].map(c=>c.id)),backs=$(three&&i===2?'backs2':'backs').getBoundingClientRect()
    const field=$('field').getBoundingClientRect()
    const fallback={left:backs.width&&backs.height?backs.left+backs.width/2-22:field.left+field.width/2-22,top:backs.height?backs.top:field.top,width:44,height:66}
    coreAct(s,x)
@@ -170,8 +182,8 @@ async function game(){
    }else sound()
    return
   }
-  const i=s.turn,phase=s.phase,old=positions(),previous=new Set(s.won[i].map(c=>c.id)),oldEvents=s.events.slice(),handPlayed=s.played
-  const deck=$('deck').getBoundingClientRect(),backs=$('backs').getBoundingClientRect()
+  const i=contract.actor(s),phase=s.phase,old=positions(),previous=new Set(s.won[i].map(c=>c.id)),oldEvents=s.events.slice(),handPlayed=s.played
+  const deck=$('deck').getBoundingClientRect(),backs=$(three&&i===2?'backs2':'backs').getBoundingClientRect()
   const field=$('field').getBoundingClientRect()
   const played=phase==='play'?x:phase==='draw'?s.d.at(-1):phase==='pick'?s.pending.c:null
   if(phase==='play'&&!x)return
@@ -208,18 +220,19 @@ async function game(){
  }
  function settle(){
   ledger.sync(s)
-  if(ledger.over()&&s.bonuses?.length){s.phase='end';s.winner=ledger.data.mine?0:1;s.result='특수 보상으로 포인트 소진';delete s.settlement}
+  if(three)return s.phase==='end'?ledger.record(s):undefined
+  if(ledger.over()&&s.bonuses?.length){s.phase='end';s.winner=three?balances().indexOf(Math.max(...balances())):ledger.data.mine?0:1;s.result='특수 보상으로 포인트 소진';delete s.settlement}
   return s.phase==='end'?ledger.record(s):undefined
  }
  function start(){
   decisionBusy=false;decision.cancel();ledger.restart()
   clearTimeout(timer);flights.cancel();clearEffect();picker.cancel()
-  let starter=rules.leadMode===2?Math.floor(Math.random()*2):rules.leadMode===1?(ledger.data.starter===null?Math.floor(Math.random()*2):1-ledger.data.starter):(ledger.data.leader??Math.floor(Math.random()*2))
+  let starter=rules.leadMode===2?Math.floor(Math.random()*playerCount):rules.leadMode===1?(ledger.data.starter===null?Math.floor(Math.random()*playerCount):(ledger.data.starter+1)%playerCount):(ledger.data.leader??Math.floor(Math.random()*playerCount))
   s=deal(rules,starter,ledger.data.carry);
   const row=settle()
-  if(s.phase==='end')express(s.winner===1?'win':s.winner===0?'lose':'draw')
-  else if(s.phase==='total')express(s.totalOwner===1?'ownTotal':'otherTotal')
-  else express('start')
+  if(s.phase==='end')express(s.winner>0?'win':s.winner===0?'lose':'draw',s.winner>0?s.winner:1)
+  else if(s.phase==='total')express(s.totalOwner>0?'ownTotal':'otherTotal',s.totalOwner>0?s.totalOwner:1)
+  else express('start',s.turn||1)
   render();if(row)report(row)
  }
  for(let id of ['field','hand'])$(id).onclick=e=>{
@@ -238,7 +251,7 @@ async function game(){
  }
  $('sound').onclick=()=>sounds.toggle($('sound'))
  $('new').onclick=()=>{unlockAudio();start()}
- const settings=$('settings'),form=$('rule-form');mountRuleSettings($('shared-rule-fields'))
+ const settings=$('settings'),form=$('rule-form');mountRuleSettings($('shared-rule-fields'),three)
  function fillSettings(values){fillRuleSettings(form,values)}
  const choices=$('character-choices'),profileSelect=$('personality')
  let draftId=characterId,draftProfiles={}
@@ -249,7 +262,10 @@ async function game(){
   profileSelect.replaceChildren(...c.profiles.map(key=>new Option(characterProfiles[key].label,key)))
   profileSelect.value=characterProfile(draftId,draftProfiles[draftId]||savedPersonality(draftId))
  }
- for(const [id,c] of Object.entries(characterCatalog)){
+ if(three){
+  $('character-legend').textContent='고스톱 AI 상대';$('character-note').textContent='두 AI와 함께 플레이합니다. 고스톱의 포인트 및 전적은 맞고와 별도로 저장됩니다.';$('single-personality').hidden=true;choices.classList.add('three-choices')
+  for(const [seat,id] of [[1,'yuna'],[2,'kai']]){const c=characterCatalog[id],label=document.createElement('label');label.className='opponent-choice';const img=document.createElement('img');img.src=c.art.neutral;img.alt='';const details=document.createElement('span'),name=document.createElement('strong'),select=document.createElement('select');name.textContent=c.name;select.id='profile-'+id;select.setAttribute('aria-label',c.name+' 성격');for(const key of c.profiles)select.add(new Option(characterProfiles[key].label,key));details.append(name,select);label.append(img,details);choices.append(label)}
+ }else for(const [id,c] of Object.entries(characterCatalog)){
   const label=document.createElement('label');label.className='opponent-choice'
   const radio=document.createElement('input');radio.type='radio';radio.name='opponent';radio.value=id
   const img=document.createElement('img');img.src=c.art.neutral;img.alt=''
@@ -260,7 +276,7 @@ async function game(){
  }
  profileSelect.onchange=()=>{draftProfiles[draftId]=profileSelect.value}
 
- $('settings-open').onclick=()=>{if(decisionBusy)return;fillSettings(rules);draftProfiles={[characterId]:personality};setDraft(characterId);$('card-skin').value=cardSkin;clearTimeout(timer);settings.showModal()}
+ $('settings-open').onclick=()=>{if(decisionBusy)return;fillSettings(rules);if(three){for(const id of ['yuna','kai'])$('profile-'+id).value=aiCharacters[aiIds.indexOf(id)].profile}else{draftProfiles={[characterId]:personality};setDraft(characterId)};$('card-skin').value=cardSkin;clearTimeout(timer);settings.showModal()}
  $('settings-close').onclick=()=>settings.close()
  $('gallery-open').onclick=()=>{
   settings.close()
@@ -274,6 +290,7 @@ async function game(){
   e.preventDefault()
   rules=options(readRuleSettings(form,defaults))
   cardSkin=$('card-skin').value==='anime'?'anime':'classic'
+  if(three){for(const id of ['yuna','kai']){const n=aiIds.indexOf(id),profile=characterProfile(id,$('profile-'+id).value);aiCharacters[n]=createCharacter(profile,Math.random,id);try{localStorage.setItem(profileKey(id),profile)}catch{}}try{localStorage.setItem(ruleKey,JSON.stringify(rules));localStorage.setItem('moonlit-card-skin-v13',cardSkin)}catch{};settings.close();start();return}
   const nextId=normalizeCharacter(draftId),nextProfile=characterProfile(nextId,profileSelect.value)
   if(nextId!==characterId){characterId=nextId;loadCharacter();ledger=getLedger(characterId)}
   personality=nextProfile;character=createCharacter(personality,Math.random,characterId)
@@ -282,22 +299,22 @@ async function game(){
  }
  settings.addEventListener('close',()=>render())
  $('rules-open').onclick=()=>{if(decisionBusy)return;
-  $('history').innerHTML='<h3>규칙과 조작법</h3>'+[...$('rules').querySelectorAll('p')].map(p=>p.outerHTML).join('')
+  $('history').innerHTML='<h3>규칙과 조작법</h3>'+[...$(three?'gostop-rules':'rules').querySelectorAll('p')].map(p=>p.outerHTML).join('')
   $('box').showModal()
  }
  const observer=new ResizeObserver(fitCards)
  observer.observe($('hand'));observer.observe($('field'))
  window.addEventListener('resize',fitCards)
  
- for(const [id,i] of [['ai-piles',1],['me-piles',0]])$(id).onclick=()=>{
+ for(const [id,i] of [['ai-piles',1],['me-piles',0],...(three?[['ai2-piles',2]]:[])])$(id).onclick=()=>{
   if(decisionBusy)return
   $('history').innerHTML='<h3>'+title[i]+'의 먹은 패</h3><div class="row">'+(s.won[i].map(c=>card(c)).join('')||'아직 없어요')+'</div>'
   $('box').showModal()
  }
- for(const id of ['ai-piles','me-piles'])$(id).onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$(id).click()}}
+ for(const id of ['ai-piles','me-piles',...(three?['ai2-piles']:[])])$(id).onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$(id).click()}}
  if(ledger.over()){
-  s=deal(rules);s.phase='end';s.winner=ledger.data.mine?0:1;s.result='대결 종료'
-  s.hand=[[],[]];s.field=[];s.d=[];express(s.winner===1?'win':'lose');render();report()
+  s=deal(rules);s.phase='end';s.winner=three?balances().indexOf(Math.max(...balances())):ledger.data.mine?0:1;s.result='대결 종료'
+  s.hand=Array.from({length:playerCount},()=>[]);s.field=[];s.d=[];express(s.winner>0?'win':'lose',s.winner||1);render();report()
  }else start()
 }
 game()

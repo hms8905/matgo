@@ -1,13 +1,18 @@
-function engine(){
+function engine(playerCount=2){
+ const three=playerCount===3;playerCount=three?3:2
+ const array=(fn)=>Array.from({length:playerCount},(_,i)=>fn(i))
+ const others=i=>array(j=>j).filter(j=>j!==i)
  const sets=['광 홍단 피 피','새 홍단 피 피','광 홍단 피 피','새 초단 피 피','열끗 초단 피 피','열끗 청단 피 피','열끗 초단 피 피','광 새 피 피','열끗 청단 피 피','열끗 청단 피 피','광 쌍피 피 피','광 열끗 띠 쌍피']
  const jokers=Array.from({length:4},(_,i)=>({m:0,k:'조커',id:48+i}))
  const cards=sets.flatMap((s,i)=>s.split(' ').map((k,j)=>({m:i+1,k,id:i*4+j}))).concat(jokers)
  const defaults={difficulty:1,target:7,jokerCount:0,jokerPip:2,godori:true,red:true,blue:true,grass:true,goBonus:true,piBak:true,piBakZero:true,gwangBak:true,animalBak:true,goBak:true,ppuk:true,shake:true,bomb:true,jjok:true,ttadak:true,sweep:true,nagari:true,nagariChain:true,totalMode:2,totalPoints:7,threePpuk:true,threePpukPoints:7,firstPpuk:true,firstTtadak:true,gukjin:true,jokerSteal:false,leadMode:0}
+ if(three)Object.assign(defaults,{target:3,totalMode:1,totalPoints:5,threePpukPoints:3,goKeepBonus:false,piBakLimit:5})
  function remaining(s,i){return s.hand[i].length+(s.credits?.[i]||0)}
  function options(raw={}){
   const o={...defaults}
   for(const k of Object.keys(defaults))if(typeof defaults[k]==='boolean'&&typeof raw[k]==='boolean')o[k]=raw[k]
-  for(const [k,allowed] of Object.entries({difficulty:[0,1,2],target:[5,7,10],jokerCount:[0,1,2,3,4],jokerPip:[2,3],totalMode:[0,1,2],totalPoints:[7,10],threePpukPoints:[7,10],leadMode:[0,1,2]}))if(allowed.includes(Number(raw[k])))o[k]=Number(raw[k])
+  for(const [k,allowed] of Object.entries({difficulty:[0,1,2],target:three?[3,5,7]:[5,7,10],jokerCount:[0,1,2,3,4],jokerPip:[2,3],totalMode:[0,1,2],totalPoints:three?[5,7,10]:[7,10],threePpukPoints:three?[3,5,7]:[7,10],leadMode:[0,1,2]}))if(allowed.includes(Number(raw[k])))o[k]=Number(raw[k])
+  if(three&&[4,5].includes(Number(raw.piBakLimit)))o.piBakLimit=Number(raw.piBakLimit)
   return o
  }
  const count=(a,k)=>a.filter(c=>c.k===k).length
@@ -23,12 +28,12 @@ function engine(){
   let d=cards.slice(0,48+rules.jokerCount)
   for(let i=d.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
   let field=[],initial=[]
-  while(field.length<8){const c=d.shift();(c.m?field:initial).push(c)}
-  let hand=[d.splice(0,10),d.splice(0,10)]
+  while(field.length<(three?6:8)){const c=d.shift();(c.m?field:initial).push(c)}
+  let hand=array(()=>d.splice(0,three?7:10))
   const totals=a=>Array.from({length:12},(_,i)=>i+1).filter(m=>a.filter(c=>c.m===m).length===4)
   const ft=totals(field),ht=hand.map(totals)
-  if(!rules.totalMode&&(ft.length||ht.some(a=>a.length)))return deal(rules,starter,carry)
-  const s={rules,field,hand,d,won:starter?[[],initial]:[initial,[]],go:[0,0],last:[rules.target-1,rules.target-1],turn:starter,starter,carry:rules.nagari?carry:0,phase:'play',pending:null,played:null,ppukOwners:{},ppukBonuses:{},shakes:[[],[]],bombs:[[],[]],credits:[0,0],turns:[0,0],ppuks:[0,0],streak:[0,0],bonuses:[],totalMultiplier:[0,0],gukjinChosen:false,log:[],events:[],result:''}
+  if((three&&(ft.length||ht.filter(a=>a.length).length>1))||!rules.totalMode&&(ft.length||ht.some(a=>a.length)))return deal(rules,starter,carry)
+  const s={rules,field,hand,d,won:array(i=>i===starter?initial:[]),go:array(()=>0),last:array(()=>rules.target-1),turn:starter,starter,carry:rules.nagari?carry:0,phase:'play',pending:null,played:null,ppukOwners:{},ppukBonuses:{},shakes:array(()=>[]),bombs:array(()=>[]),credits:array(()=>0),turns:array(()=>0),ppuks:array(()=>0),streak:array(()=>0),bonuses:[],totalMultiplier:array(()=>0),gukjinChosen:false,log:[],events:[],result:''}
   if(rules.ppuk)for(let m=1;m<=12;m++)if(field.filter(c=>c.m===m).length===3)s.ppukOwners[m]=-1
   if(rules.totalMode){
    if(ft.length||ht.every(a=>a.length)){finish(s,null);s.result='총통 나가리';return s}
@@ -76,8 +81,9 @@ function engine(){
   for(const [k,enabled] of [['홍단',r.red],['청단',r.blue],['초단',r.grass]])if(enabled)n+=[0,.65,2.8,3][count(a,k)]
   return n
  }
+ function threat(s,i){return others(i).map(j=>s.won[j]).sort((a,b)=>progress(b,s.rules)-progress(a,s.rules))[0]}
  function hardPick(s,a,c){
-  const i=s.turn,r=s.rules,own=s.won[i],opp=s.won[1-i]
+  const i=s.turn,r=s.rules,own=s.won[i],opp=three?threat(s,i):s.won[1-i]
   const base=progress(own,r),other=progress(opp,r)
   const rank=x=>progress([...own,c,x],r)-base+.42*(progress([...opp,x],r)-other)+value(x)*.25
   return a.slice().sort((x,y)=>rank(y)-rank(x))[0]
@@ -103,11 +109,11 @@ function engine(){
   return hand[Math.floor(random()*hand.length)]
  }
  function hardAI(s){
-  const i=s.turn,r=s.rules,hand=s.hand[i],own=s.won[i],opp=s.won[1-i],sp=special(s)
+  const i=s.turn,r=s.rules,hand=s.hand[i],own=s.won[i],opp=three?threat(s,i):s.won[1-i],sp=special(s)
   const joker=hand.find(c=>!c.m);if(joker)return joker
   if(!hand.length)return sp.find(x=>x.type==='bomb-draw')
   const base=progress(own,r),other=progress(opp,r)
-  const known=new Set([...hand,...s.field,...own,...opp,...Object.values(s.ppukBonuses||{}).flat(),...(s.drawBonuses||[])].map(c=>c.id))
+  const known=new Set([...hand,...s.field,...s.won.flat(),...Object.values(s.ppukBonuses||{}).flat(),...(s.drawBonuses||[])].map(c=>c.id))
   const hidden=cards.slice(0,48+r.jokerCount).filter(c=>!known.has(c.id))
   const unknown=m=>hidden.filter(c=>c.m===m).length
   const stealValue=n=>{
@@ -157,7 +163,12 @@ function engine(){
   return level===0?easyAI(s,random):level===2?hardAI(s):middleAI(s)
  }
  function aiGo(s,opponentBalance=100,level=s.rules.difficulty??1){
-  const i=s.turn,r=s.rules,own=score(s.won[i],r),opp=score(s.won[1-i],r)
+  const i=s.turn,r=s.rules,own=score(s.won[i],r),opp=score(three?threat(s,i):s.won[1-i],r) 
+  if(three){
+   const rivals=others(i),danger=Math.max(...rivals.map(j=>score(s.won[j],r).total)),matches=s.hand[i].filter(c=>s.field.some(f=>f.m===c.m)).length
+   if(level===0||s.go[i]||rivals.some(j=>s.go[j])||remaining(s,i)<3||danger>=r.target-1)return 'stop'
+   return matches>=(level===2?2:1)&&opponentBalance>own.total*2?'go':'stop'
+  }
   const matchCount=s.hand[i].filter(c=>s.field.some(f=>f.m===c.m)).length
   if(level===0)return 'stop'
   if(level===1)return remaining(s,i)>=3&&s.go[i]===0&&opp.total<Math.max(3,r.target-2)&&matchCount>0&&opponentBalance>own.total*2?'go':'stop'
@@ -173,12 +184,14 @@ function engine(){
  }
  function event(s,label,steal=0){
   let got=0
-  const from=s.won[1-s.turn]
-  for(let n=0;n<Number(steal);n++){
-   let j=from.findIndex(c=>c.k==='피')
-   if(j<0)j=from.findIndex(pip)
-   if(j<0)break
-   s.won[s.turn].push(from.splice(j,1)[0]);got++
+  for(const j of others(s.turn)){
+   const from=s.won[j]
+   for(let n=0;n<Number(steal);n++){
+    let k=from.findIndex(c=>c.k==='피')
+    if(k<0)k=from.findIndex(pip)
+    if(k<0)break
+    s.won[s.turn].push(from.splice(k,1)[0]);got++
+   }
   }
   const message=label+(steal?' · 상대 피 카드 '+got+'장 획득':'')
   s.events.push(message);s.log.push(message)
@@ -189,7 +202,8 @@ function engine(){
   s.phase='end';s.winner=i
   const multipliers=Array.from({length:s.rules.nagari?(s.carry||0):0},()=> '나가리')
   s.settlement={base,points:base*2**multipliers.length,multipliers,label}
-  s.result=(i?'유나 승리':'내 승리')+' · '+label+' '+s.settlement.points+'점'
+  if(three)s.settlement=threePayments(s,i,s.settlement,true)
+  s.result=(i?(three?'상대 '+i+' 승리':'유나 승리'):'내 승리')+' · '+label+' '+s.settlement.points+'점'
  }
  function endTurn(s){
   const i=s.turn
@@ -198,7 +212,7 @@ function engine(){
  }
  function decide(s){
   const i=s.turn
-  s.turns??=[0,0];s.turns[i]++
+  s.turns??=array(()=>0);s.turns[i]++
   const n=score(s.won[i],s.rules).total
   if(n>s.last[i]){if(remaining(s,i)&&s.d.length)s.phase='go';else finish(s,i)}
   else advance(s)
@@ -227,16 +241,16 @@ function engine(){
   if(step==='hand'){
    s.played={c,count:a.length,take};s.phase='draw';return
   }
-  const finalTurn=!remaining(s,s.turn)||!s.d.some(x=>x.m),i=s.turn
+  const finalTurn=(three?!s.hand.some((_,j)=>remaining(s,j)>0):!remaining(s,s.turn))||!s.d.some(x=>x.m),i=s.turn
   let ppuk=false
   if(p&&p.c.m===c.m){
    if(s.rules.ppuk&&!finalTurn&&p.count===1&&a.length===0){
     const returned=[p.c,...p.take];s.won[i]=s.won[i].filter(x=>!returned.includes(x));s.field.push(...returned);(s.ppukOwners??={})[c.m]=i;event(s,'뻑 · 세 장을 바닥에');ppuk=true
-    s.ppuks??=[0,0];s.streak??=[0,0];s.ppuks[i]++;s.streak[i]++
-    if(s.rules.firstPpuk&&s.streak[i]===(s.turns?.[i]||0)+1&&s.streak[i]<=3)bonus(s,['','첫뻑','2연뻑','3연뻑'][s.streak[i]],7*s.streak[i])
+    s.ppuks??=array(()=>0);s.streak??=array(()=>0);s.ppuks[i]++;s.streak[i]++
+    if(s.rules.firstPpuk&&s.streak[i]===(s.turns?.[i]||0)+1&&s.streak[i]<=3)bonus(s,['','첫뻑','2연뻑','3연뻑'][s.streak[i]],(three?3:7)*s.streak[i])
    }else if(s.rules.ppuk&&finalTurn&&p.count===1&&a.length===0){s.field=s.field.filter(x=>x!==c);s.won[i].push(c);event(s,'막판 · 세 장 획득')}
    else if(s.rules.jjok&&!finalTurn&&p.count===0&&take.includes(p.c))event(s,'쪽',1)
-   else if(s.rules.ttadak&&p.count===2&&take.length===1){event(s,'따닥',1);if(s.rules.firstTtadak&&!(s.turns?.[i]||0))bonus(s,'첫따닥',7)}
+   else if(s.rules.ttadak&&(!three||!finalTurn)&&p.count===2&&take.length===1){event(s,'따닥',1);if(s.rules.firstTtadak&&!(s.turns?.[i]||0))bonus(s,'첫따닥',three?3:7)}
   }
   if(!ppuk&&s.streak)s.streak[i]=0
   resolveDrawBonuses(s,ppuk?c.m:null)
@@ -245,13 +259,25 @@ function engine(){
   if(ppuk&&s.rules.threePpuk&&s.ppuks[i]>=3){finishFixed(s,i,s.rules.threePpukPoints,'삼뻑');return}
   endTurn(s)
  }
+ function threePayments(s,i,common,fixed=false){
+  const r=s.rules,win=score(s.won[i],r),losers=others(i),charges=losers.map(j=>{
+   const lose=score(s.won[j],r),factors=[]
+   if(!fixed&&r.piBak&&win.p>=10&&(lose.p>=1||r.piBakZero)&&lose.p<=(r.piBakLimit??5))factors.push('피박')
+   if(!fixed&&r.gwangBak&&win.g>=3&&lose.g===0)factors.push('광박')
+   return {seat:j,points:common.points*2**factors.length,factors}
+  })
+  const declared=losers.filter(j=>s.go[j]>0),dokbak=r.goBak&&declared.length===1?declared[0]:null
+  const payments=charges.map(c=>({...c,payer:dokbak??c.seat}))
+  return {...common,charges,payments,dokbak,total:payments.reduce((n,p)=>n+p.points,0)}
+ }
  function settlement(s,i){
-  const a=score(s.won[i],s.rules),b=score(s.won[1-i],s.rules),n=s.go[i],r=s.rules
+  const a=score(s.won[i],s.rules),b=score(s.won[three?others(i)[0]:1-i],s.rules),n=s.go[i],r=s.rules
   let points=a.total,multipliers=[]
   if(r.nagari)for(let j=0;j<(s.carry||0);j++)multipliers.push('나가리')
   for(let j=0;j<(s.totalMultiplier?.[i]||0);j++)multipliers.push('총통 계속')
-  if(r.goBonus){points+=Math.min(n,2);for(let j=3;j<=n;j++)multipliers.push(j+'고')}
+  if(r.goBonus){points+=three&&n>=3&&!r.goKeepBonus?0:Math.min(n,2);for(let j=3;j<=n;j++)multipliers.push(j+'고')}
   for(const m of s.shakes?.[i]||[])if(!(s.totalMultiplier?.[i]&&s.totalMonth===m))multipliers.push(m+'월 '+(s.bombs?.[i]?.includes(m)?'폭탄':'흔들기'))
+  if(three){if(r.animalBak&&a.t>=7)multipliers.push('멍박');return threePayments(s,i,{base:a.total,points:points*2**multipliers.length,multipliers})}
   if(r.piBak&&a.p>=10&&(b.p>=1||r.piBakZero)&&b.p<=7)multipliers.push('피박')
   if(r.gwangBak&&a.g>=3&&b.g===0)multipliers.push('광박')
   if(r.animalBak&&a.t>=7)multipliers.push('멍박')
@@ -262,11 +288,11 @@ function engine(){
   s.phase='end';s.winner=i
   if(i===null){s.result='나가리 · 무승부';return}
   s.settlement=settlement(s,i)
-  s.result=(i?'유나 승리':'내 승리')+' · '+s.settlement.points+'점'+(s.settlement.multipliers.length?' · '+s.settlement.multipliers.join('·'):'')
+  s.result=(i?(three?'상대 '+i+' 승리':'유나 승리'):'내 승리')+' · '+s.settlement.points+'점'+(s.settlement.multipliers.length?' · '+s.settlement.multipliers.join('·'):'')
  }
  function advance(s){
-  if(!s.d.length||!(remaining(s,0)+remaining(s,1)))return finish(s,null)
-  s.turn=1-s.turn;s.phase='play';s.played=null
+  if(!s.d.length||!s.hand.some((_,i)=>remaining(s,i)>0))return finish(s,null)
+  do{s.turn=(s.turn+1)%playerCount}while(!remaining(s,s.turn));s.phase='play';s.played=null
  }
  function act(s,x){
   let i=s.turn
@@ -288,7 +314,7 @@ function engine(){
     if(x?.type){
      if(!special(s).some(a=>a.type===x.type&&a.month===x.month))return
      s.log=[];s.events=[]
-     s.shakes??=[[],[]];s.credits??=[0,0]
+     s.shakes??=array(()=>[]);s.credits??=array(()=>0)
      if(x.type==='shake'){
       const group=s.hand[i].filter(c=>c.m===x.month)
       const chosen=x.cardId===undefined?group.slice().sort((a,b)=>value(a)-value(b))[0]:group.find(c=>c.id===x.cardId)
@@ -302,7 +328,7 @@ function engine(){
      if(x.type==='bomb'){
       const taken=s.hand[i].filter(c=>c.m===x.month),field=s.field.filter(c=>c.m===x.month)
       s.hand[i]=s.hand[i].filter(c=>c.m!==x.month);s.field=s.field.filter(c=>c.m!==x.month)
-      s.won[i].push(...taken,...field);s.credits[i]+=2;(s.bombs??=[[],[]])[i].push(x.month)
+      s.won[i].push(...taken,...field);s.credits[i]+=2;(s.bombs??=array(()=>[]))[i].push(x.month)
       if(!s.shakes[i].includes(x.month))s.shakes[i].push(x.month)
       event(s,x.month+'월 폭탄 · 승리 시 ×2',1)
      }else{s.credits[i]--;event(s,'폭탄패 · 덱에서 한 장 뒤집기')}

@@ -16,7 +16,7 @@ function createSpecialPicker({art,describe,getView,getToken,onChoose}){
   choice={action,selected:group.find(c=>c.id===selected?.id)||group.find(c=>c.k==='피')||group[0],token:getToken()}
   $('special-title').textContent=action.month+'월 '+(bomb?'폭탄':'흔들기')
   $('special-desc').textContent=bomb?'같은 월 4장을 한꺼번에 가져올까요?':'같은 월 3장을 공개하고 선택한 패를 낼까요?'
-  $('special-benefits').textContent=bomb?'상대 피 1장 · 폭탄패 2장 · 승리 시 ×2':'손패 3장 공개 · 승리 시 ×2'
+  $('special-benefits').textContent=bomb?(v.won.length===3?'상대 각각 피 1장':'상대 피 1장')+' · 폭탄패 2장 · 승리 시 ×2':'손패 3장 공개 · 승리 시 ×2'
   $('special-use').textContent=bomb?'폭탄 사용':'흔들고 내기'
   const list=$('special-cards')
   function draw(){

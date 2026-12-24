@@ -1,5 +1,5 @@
 // Game rules are shared; character and difficulty remain single-player settings.
-function mountRuleSettings(root){root.innerHTML=`   <fieldset><legend>기본 설정</legend>
+function mountRuleSettings(root,three=false){root.innerHTML=`   <fieldset><legend>기본 설정</legend>
     <label class="setting-select">선공 결정<select name="leadMode"><option value="0">승자 먼저 (첫판 무작위)</option><option value="1">교대로</option><option value="2">매판 무작위</option></select></label>
     <label class="setting-select">고/스톱 기준 점수<select name="target"><option value="5">5점</option><option value="7">7점</option><option value="10">10점</option></select></label>
     <label class="setting-select">조커 카드 수<select name="jokerCount"><option value="0">0장</option><option value="1">1장</option><option value="2">2장</option><option value="3">3장</option><option value="4">4장</option></select></label>
@@ -39,6 +39,26 @@ function mountRuleSettings(root){root.innerHTML=`   <fieldset><legend>기본 설
     <label class="rule"><span>따닥<small>바닥 두 장에 같은 월 두 장을 연달아 맞추면 피 1장 획득</small></span><input name="ttadak" type="checkbox"></label>
     <label class="rule"><span>쓸<small>마지막 턴 외에 바닥패를 모두 획득하면 피 1장 획득</small></span><input name="sweep" type="checkbox"></label>
    </fieldset>
-`}
+`
+ if(three){
+  const options=(k,values)=>{const el=root.querySelector('[name="'+k+'"]');el.replaceChildren(...values.map(v=>new Option(v+'점',String(v))))}
+  options('target',[3,5,7]);options('totalPoints',[5,7,10]);options('threePpukPoints',[3,5,7])
+  const explain=(k,value)=>{root.querySelector('[name="'+k+'"]').closest('label').querySelector('small').textContent=value}
+  explain('piBak','승자 10피 이상, 각 패자 피박 기준 이하 · ×2')
+  const limit=document.createElement('label');limit.className='setting-select';limit.innerHTML='<span>고스톱 피박 기준</span><select name="piBakLimit"><option value="5">5피 이하</option><option value="4">4피 이하</option></select>'
+  root.querySelector('[name="piBak"]').closest('label').after(limit)
+  explain('goBak','한 패자만 고를 선언했다면 다른 패자의 몫까지 부담 · 두 패자 모두 고이면 각각 정산')
+  explain('firstPpuk','첫 1~3턴 연속 뻑: 상대 각각 3 / 6 / 9P 즉시 지급')
+  explain('firstTtadak','첫 턴 따닥 시 상대 각각 3P 즉시 지급')
+  explain('ppuk','뻑 회수 시 상대 각각 피 1장, 자뻑은 각각 2장')
+  explain('bomb','같은 월 4장 획득, 상대 각각 피 1장, 폭탄패 2장, 승리 시 ×2')
+  explain('jjok','방금 낸 패를 뒤집은 패로 맞추면 상대 각각 피 1장')
+  explain('ttadak','바닥 두 장에 같은 월 두 장을 연달아 맞추면 상대 각각 피 1장')
+  explain('sweep','마지막 턴 외에 바닥패를 모두 획득하면 상대 각각 피 1장')
+  explain('jokerSteal','조커 획득 시 상대 각각 피 1장')
+  const label=document.createElement('label');label.className='rule';label.innerHTML='<span>3고 이후 1·2고 가산 유지<small>끄면 3고부터 기본 점수에 배수만 적용</small></span><input name="goKeepBonus" type="checkbox">'
+  root.querySelector('[name="goBonus"]').closest('label').after(label)
+ }
+}
 function fillRuleSettings(root,values){for(const el of root.querySelectorAll('[name]'))if(Object.hasOwn(values,el.name)){if(el.type==='checkbox')el.checked=values[el.name];else el.value=String(values[el.name])}}
 function readRuleSettings(root,defaults){const values={...defaults};for(const el of root.querySelectorAll('[name]'))if(Object.hasOwn(defaults,el.name))values[el.name]=el.type==='checkbox'?el.checked:Number(el.value);return values}

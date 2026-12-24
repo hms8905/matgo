@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>달빛맞고 V15.1 · 온라인</title>
+<title>달빛맞고 V15.2 · 온라인</title>
 <link rel="stylesheet" href="src/style.css">
-<link rel="stylesheet" href="src/online/style.css">
+<link rel="stylesheet" href="src/online/style.css?v=15.2">
 </head>
 <body class="online-page">
 <main class="online-shell">
@@ -30,15 +30,16 @@
  <div class="match-top"><span id="match-round"></span><span id="match-code"></span><span id="timer" aria-live="off"></span><button id="exit">나가기</button></div>
  <div class="online-table">
   <div class="online-seat"><div class="online-score"><strong id="opp-name"></strong><span id="opp-points"></span><span id="opp-score"></span></div><div id="opp-backs" class="online-backs" aria-label="상대 손패"></div><div id="opp-won" class="online-piles"></div></div>
-  <div class="online-center"><div class="draw-pile"><span class="draw-back"></span><small id="deck"></small></div><div id="field" class="online-field" aria-label="바닥패"></div><div id="turn-status" role="status"></div><div id="actions" class="online-actions"></div></div>
+  <div class="online-center"><div class="draw-pile"><span class="draw-back"></span><small id="deck"></small></div><div id="field" class="online-field" aria-label="바닥패"></div><div id="online-effect" class="online-effect" hidden aria-hidden="true"></div><div id="turn-status" role="status"></div><div id="actions" class="online-actions"></div></div>
   <div class="online-seat"><div id="hand" class="online-hand" aria-label="내 손패"></div><div class="online-score"><strong id="my-name"></strong><span id="my-points"></span><span id="my-score"></span></div><div id="my-won" class="online-piles"></div></div>
  </div>
  <p id="event" class="online-event"></p>
 </section>
 <p id="notice" class="online-notice" role="status">Firebase에 연결 중입니다…</p>
 </main>
+<div id="online-motion" aria-hidden="true"></div>
 <script src="src/engine.js"></script>
-<script src="assets/hwatu-art.js"></script><script src="assets/hwatu-classic.js"></script><script src="src/cards.js"></script><script src="src/online/model.js"></script>
+<script src="assets/hwatu-art.js"></script><script src="assets/hwatu-classic.js"></script><script src="src/cards.js"></script><script src="src/online/model.js?v=15.2"></script>
 <script>if(location.protocol==='file:')document.getElementById('notice').textContent='온라인 대전은 웹 주소(HTTPS 또는 localhost)로 열어주세요. 싱글 플레이는 계속 오프라인으로 이용할 수 있습니다.'</script>
-<script type="module" src="src/online/main.js?v=15.1"></script>
+<script type="module" src="src/online/main.js?v=15.2"></script>
 </body></html>

@@ -34,17 +34,45 @@ function onlineModel(e){
   if(s.winner==null)return '나가리 · 무승부'
   return (s.winner===seat?'내 승리':'상대 승리')+(s.settlement?' · '+s.settlement.points+'점':'')
  }
+ // Keep public motion events separate from authoritative game state. Only cards
+ // that have been played, drawn into public zones, or deliberately shaken are revealed.
+ function locations(s){
+  const z=new Map(),put=(a,zone)=>a.forEach(c=>z.set(c.id,zone))
+  put(s.d,'deck');put(s.drawBonuses||[],'deck')
+  s.hand.forEach((a,i)=>put(a,'hand'+i));s.won.forEach((a,i)=>put(a,'pile'+i))
+  put(s.field,'field');put(Object.values(s.ppukBonuses||{}).flat(),'field')
+  if(s.pending)put([s.pending.c],'field')
+  return z
+ }
+ function frame(s,before,kind,seat,eventStart,reveal=[]){
+  const moves=[]
+  for(const [id,to] of locations(s)){
+   const from=before.get(id)
+   if(from&&from!==to&&to!=='deck')moves.push({id,from,to})
+  }
+  return {kind,seat,moves,reveal:copy(reveal),events:copy((s.events||[]).slice(eventStart)),
+   board:copy({hands:s.hand,field:s.field,won:s.won,credits:s.credits||[0,0],deckCount:s.d.length,go:s.go,ppukOwners:s.ppukOwners||{},ppukBonuses:s.ppukBonuses||{},pending:s.phase==='pick'?{c:s.pending.c,a:s.pending.a}:null})}
+ }
+ function viewMotion(m,seat){
+  if(!m.motion)return null
+  return {rev:m.rev,frames:m.motion.frames.map(f=>{
+   const {hands,...board}=f.board
+   return {kind:f.kind,seat:f.seat,events:f.events,reveal:f.reveal,
+    moves:f.moves.filter(x=>!x.to.startsWith('hand')||x.to==='hand'+seat),
+    board:{...board,hand:hands[seat],handCounts:hands.map(x=>x.length)}}
+  })}
+ }
  function snapshot(m,seat){
   const s=m.s,can=actor(s)===seat
   const actions=s.phase==='play'&&can?e.special(s):[]
-  return {rev:m.rev,round:m.round,phase:s.phase,actor:actor(s),seat,hand:s.hand[seat],field:s.field,won:s.won,handCounts:s.hand.map(a=>a.length),credits:s.credits||[0,0],deckCount:s.d.length,go:s.go,rules:s.rules,carry:s.carry,balance:m.balance,count:m.count,ready:m.ready,settled:m.settled,deadline:m.deadline,ppukOwners:s.ppukOwners||{},ppukBonuses:s.ppukBonuses||{},pending:s.phase==='pick'?{c:s.pending.c,a:s.pending.a}:null,actions,event:(s.events||[]).at(-1)||'',result:result(m,seat),winner:s.phase==='end'?(s.winner??null):null,matchOver:m.balance.includes(0)}
+  return {rev:m.rev,round:m.round,phase:s.phase,actor:actor(s),seat,hand:s.hand[seat],field:s.field,won:s.won,handCounts:s.hand.map(a=>a.length),credits:s.credits||[0,0],deckCount:s.d.length,go:s.go,rules:s.rules,carry:s.carry,balance:m.balance,count:m.count,ready:m.ready,settled:m.settled,deadline:m.deadline,ppukOwners:s.ppukOwners||{},ppukBonuses:s.ppukBonuses||{},pending:s.phase==='pick'?{c:s.pending.c,a:s.pending.a}:null,actions,event:(s.events||[]).at(-1)||'',result:result(m,seat),winner:s.phase==='end'?(s.winner??null):null,matchOver:m.balance.includes(0),motion:viewMotion(m,seat)}
  }
  function apply(m,seat,a,now=Date.now()){
   const s=m.s
   if(!a||!isInt(seat,0,1)||typeof a.type!=='string')return false
   if(a.type==='ready'){
    if(s.phase!=='end'||m.ready[seat])return false
-   m.ready[seat]=true
+   m.motion=null;m.ready[seat]=true
    if(m.ready.every(Boolean)){
     const reset=m.balance.includes(0), starter=reset?Math.floor(Math.random()*2):s.rules.leadMode===2?Math.floor(Math.random()*2):s.rules.leadMode===1?1-s.starter:s.winner??s.starter
     if(reset){m.balance=[100,100];m.carry=0;m.count=[0,0,0];m.round=0}
@@ -52,7 +80,7 @@ function onlineModel(e){
    }
   }else if(a.type==='leave'){
    if(s.phase==='end')return false
-   s.phase='end';s.winner=1-seat;s.settlement=null;s.result='기권';transfer(m,1-seat,m.balance[seat])
+   m.motion=null;s.phase='end';s.winner=1-seat;s.settlement=null;s.result='기권';transfer(m,1-seat,m.balance[seat])
   }else{
    if(actor(s)!==seat||s.phase==='end')return false
    let x
@@ -73,9 +101,17 @@ function onlineModel(e){
    }else if(s.phase==='gukjin'){
     if(!['gukjin-pip','gukjin-animal'].includes(a.type))return false;x=a.type
    }else return false
+   const phase=s.phase,shots=[],eventStart=phase==='play'?0:(s.events||[]).length
+   const reveal=a.type==='shake'?s.hand[seat].filter(c=>c.m===a.month):[]
+   let before=locations(s)
    e.act(s,x)
-   // Draw exactly one card; the shared engine may expose a human pick on either seat.
-   if(s.phase==='draw')e.act(s,null)
+   shots.push(frame(s,before,a.type==='bomb'||a.type==='shake'?a.type:phase,seat,eventStart,reveal))
+   // Preserve the intermediate hand-play state before the draw for both clients.
+   if(s.phase==='draw'){
+    before=locations(s);const start=(s.events||[]).length
+    e.act(s,null);shots.push(frame(s,before,'draw',seat,start))
+   }
+   m.motion={frames:shots}
   }
   settle(m);m.rev++;m.deadline=now+30000;return true
  }

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>달빛맞고 V24 · 온라인</title>
+<title>달빛맞고 V25 · 온라인</title>
 <link rel="stylesheet" href="src/style.css?v=24">
-<link rel="stylesheet" href="src/online/style.css?v=23">
+<link rel="stylesheet" href="src/online/style.css?v=25">
 </head>
 <body class="online-page">
 <main class="online-shell">
@@ -15,7 +15,7 @@
  <div class="lobby-controls">
   <label for="nickname">닉네임</label><input id="nickname" maxlength="20" placeholder="닉네임 입력" autocomplete="nickname">
   <button id="auto" disabled><b>자동 매칭</b><span>대기 중인 플레이어와 대전</span></button>
-  <label class="setting-select room-size" for="room-size">친구 대전 인원<select id="room-size"><option value="2">1:1 맞고</option><option value="3">3인 고스톱 (빈자리 AI)</option></select></label>
+  <label class="setting-select room-size" for="room-size">친구 대전 인원<select id="room-size"><option value="2">1:1 맞고</option><option value="3">3인 고스톱 (빈자리 AI)</option><option value="4">4인 고스톱 (빈자리 AI)</option></select></label>
   <button id="create" disabled><b>친구 대전 · 방 만들기</b><span>방 코드를 공유해 초대</span></button>
   <form id="join-form"><label for="room-code">방 코드</label><div class="join-row"><input id="room-code" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="8자리 코드"><button id="join" disabled>참가</button></div></form>
   <label class="setting-select">화투패 스타일<select id="card-skin"><option value="classic">전통 화투</option><option value="anime">애니메이션풍</option></select></label><button id="gallery-open" disabled>화투 도감</button>
@@ -35,6 +35,7 @@
 <p id="notice" class="online-notice" role="status">Firebase에 연결 중입니다…</p>
 </main>
 <dialog id="special-choice" aria-labelledby="special-title" aria-describedby="special-desc"></dialog>
+<dialog id="four-join" class="four-join" aria-labelledby="four-join-title"><h2 id="four-join-title">4인 고스톱 · 참가 여부</h2><div id="four-join-body"></div><div id="four-join-actions" class="four-join-actions"></div></dialog>
 <dialog id="box"><form method="dialog"><button>닫기</button></form><div id="history"></div></dialog>
 <div id="online-motion" aria-hidden="true"></div>
 <script src="src/engine.js?v=21"></script>
@@ -50,7 +51,8 @@
 <script src="src/effects/deal.js?v=23"></script>
 <script src="src/effects/decision.js?v=16.1"></script>
 <script src="src/core/lead-draw.js?v=21"></script><script src="src/components/lead-draw.js?v=21"></script>
-<script src="src/online/model.js?v=23"></script>
+<script src="src/core/four-table.js?v=25"></script>
+<script src="src/online/model.js?v=25"></script>
 <script>if(location.protocol==='file:')document.getElementById('notice').textContent='온라인 대전은 웹 주소(HTTPS 또는 localhost)로 열어주세요. 싱글 플레이는 계속 오프라인으로 이용할 수 있습니다.'</script>
-<script type="module" src="src/online/main.js?v=23"></script>
+<script type="module" src="src/online/main.js?v=25"></script>
 </body></html>

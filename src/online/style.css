@@ -36,3 +36,16 @@
 .waiting-players li.empty{color:#bfa995;border-style:dashed;background:transparent}
 .lobby-controls .room-size{margin:2px 0}
 #fill-start{background:linear-gradient(#ad4957,#7c253a);border-color:#e2a483}
+/* 4-player join phase. */
+.four-join{width:min(620px,calc(100vw - 16px));padding:16px 18px;border:1px solid #c69a78;border-radius:16px;background:linear-gradient(145deg,#382735,#211d27);color:var(--cream)}
+.four-join h2{margin:0 0 10px;font-size:19px}
+.four-join-order{margin:0 0 10px;padding-left:22px;display:grid;gap:4px}
+.four-join-order li{padding:4px 8px;border-radius:7px}
+.four-join-order li.asking{background:#ffce8622;outline:1px solid #ffce86}
+.four-join-label{margin:8px 0 4px;color:#f3d6a0;font-size:13px}
+.four-join-cards{justify-content:flex-start;gap:5px}
+.four-join-cards .card{width:clamp(32px,8vw,56px)}
+.four-join-cards .deal-back{background:repeating-linear-gradient(45deg,#8a303d 0 3px,#aa4750 3px 6px);border:1px solid #edcf9c}
+.four-join-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.four-join-actions p{flex-basis:100%;margin:0}
+.four-join-actions button{min-width:110px}

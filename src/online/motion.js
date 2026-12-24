@@ -43,12 +43,21 @@ export function onlineMotion({art,cards,element,sounds,names}){
  }
  async function run(previous,next,render){
   const token=generation,frames=next.motion?.rev===next.rev?next.motion.frames:[]
-  if(isNewDeal(previous,next)){
+  const showLead=async(count,self)=>{
    const lead=next.lead
-   if(lead&&Array.isArray(lead.picks)&&lead.picks.length===next.handCounts.length&&lead.picks.every(id=>cards[id]?.m)&&typeof showLeadDraw==='function'){
-    await showLeadDraw({result:lead,names:names(),cards,art,self:next.seat})
-    if(token!==generation)return
+   if(lead&&Array.isArray(lead.picks)&&lead.picks.length===count&&lead.picks.every(id=>cards[id]?.m)&&typeof showLeadDraw==='function'){
+    await showLeadDraw({result:lead,names:next.players?next.players.map(p=>p.name):names(),cards,art,self})
    }
+  }
+  // 4 players: each round opens with the join phase (lead draw first on a fresh match);
+  // the opening deal plays once the three players are known.
+  if(next.phase==='join'){
+   if(next.lead&&(!previous||previous.round!==next.round||previous.phase!=='join')){await showLead(next.players.length,next.me);if(token!==generation)return}
+   render(next,false);return
+  }
+  const afterJoin=previous?.phase==='join'&&next.handCounts
+  if(afterJoin||isNewDeal(previous,next)){
+   if(!afterJoin){await showLead(next.handCounts.length,next.seat);if(token!==generation)return}
    render({...next,phase:'deal',actions:[],pending:null},true)
    await dealer.board(element('game-board'),next.seat,next.actor,next.handCounts.length)
    if(token===generation)render(next,false)

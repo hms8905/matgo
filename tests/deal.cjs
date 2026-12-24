@@ -40,6 +40,6 @@ const el=face=>{const classes=new Set();return {classes,classList:{add:k=>classe
  const fs=require('node:fs'),read=p=>fs.readFileSync(__dirname+'/../'+p,'utf8'),game=read('src/game.js'),online=read('src/online/main.js')
  for(const m of game.matchAll(/addEventListener\('close',\(\)=>\{?([^\n]*?)\}?\)\n/g))if(/render\(\)/.test(m[1]))assert(/if\(!dealing\)render\(\)/.test(m[1]),'single-player close handler re-renders during deal: '+m[1])
  assert(/motionBusy&&arguments\.length===0\)return/.test(online),'online render must stay locked while the deal motion plays')
- for(const m of online.matchAll(/addEventListener\('close',([^\n]*)/g))assert(!/render\(\)/.test(m[1]),'online close handler re-renders: '+m[1])
+ for(const m of online.matchAll(/addEventListener\('close',([^\n]*)/g))if(/render\(\)/.test(m[1]))assert(/if\(!motionBusy&&view\?\.phase==='end'\)render\(\)/.test(m[1]),'online close handler may re-render outside settled end: '+m[1])
  console.log('Dialog close during opening deal keeps hands hidden (single and online)')
 }

@@ -202,10 +202,11 @@ function onlineModel(e){
    join:{order:pre.order,dealer:pre.starter,asking:asking(m),choices:m.join.choices,must:m.voluntary,hand:copy(pre.hands[id]),fieldTop:copy(pre.field[0]),fieldCount:pre.field.length,sale:m.sale},carry:m.carry,motion:null}
  }
  function snapshot(m,id){
-  if(m.leadSelection)return leadView(m,id)
-  if(m.join)return joinView(m,id)
+  if(m.leadSelection)return {...leadView(m,id),lastExit:m.lastExit||null}
+  if(m.join)return {...joinView(m,id),lastExit:m.lastExit||null}
   const s=m.s,k=seatOf(m,id),spectator=k<0
   const view={...contract.board(s,spectator?0:k),entry:m.entryRevision?.[id]===m.rev,rev:m.rev,round:m.round,starter:s.starter,count:m.count,rows:rowsFor(m,id),ready:m.ready,settled:m.settled,deadline:m.deadline,result:result(m,id),winner:s.phase==='end'?(s.winner??null):null,matchOver:m.balance.includes(0),lead:m.lead||null,motion:viewMotion(m,spectator?-1:k)}
+  view.departure=m.departure||null;view.lastExit=m.lastExit||null
   if(m.records)view.records=m.records
   view.balance=s.seats?s.seats.map(i=>m.balance[i]):m.balance
   if(spectator){view.hand=[];view.actions=[];view.spectator=true}
@@ -253,20 +254,24 @@ function onlineModel(e){
  }
  // id: the acting player (identity). In 4-player rounds it is mapped to its game seat.
  function apply(m,id,a,now=Date.now()){
-  if(!a||!isInt(id,0,people(m)-1)||typeof a.type!=='string')return false
+  if(!a||m.departure||!isInt(id,0,people(m)-1)||typeof a.type!=='string')return false
   if(a.type==='leave'){
    if(people(m)>2){
     // A player leaving a 고스톱 table hands the seat to the AI; the table plays on.
     const p=m.players?.[id];if(!p||p.ai)return false
-    m.motion=null;p.ai=true;p.left=true;p.name=p.name.slice(0,15)+' (AI)';m.aiAt=now+AI_DELAY
+    m.lastExit={player:id,name:p.name,rev:m.rev+1,reason:a.reason==='disconnect'?'disconnect':'leave'};m.motion=null;p.ai=true;p.left=true;p.name=p.name.slice(0,15)+' (AI)';m.aiAt=now+AI_DELAY
     if(m.s?.phase==='end'&&!m.join){m.ready[id]=true;if(m.ready.every(Boolean)&&!m.deferNext)nextRound(m,now)}
     m.rev++;return true
    }
+   const duringRound=!!m.leadSelection||m.s?.phase!=='end'
+   m.departure={player:id,reason:a.reason==='disconnect'?'disconnect':'leave',duringRound}
    if(m.leadSelection){m.leadSelection=null;m.lead=null;m.s=e.deal(m.rules,0,m.carry);m.s.online=true}
-   const s=m.s
-   if(s.phase==='end')return false
-   m.motion=null;s.phase='end';s.winner=1-id;s.settlement=null;s.result='기권';s.settlement={base:m.balance[id],points:m.balance[id],multipliers:[],label:'기권'}
-   settle(m);m.rev++;m.deadline=now+30000;return true
+   m.motion=null
+   if(duringRound){
+    const s=m.s;m.bonusCount=(s.bonuses||[]).length;s.phase='end';s.winner=1-id;s.result='기권';s.settlement={base:m.balance[id],points:m.balance[id],multipliers:[],label:'기권'}
+    settle(m)
+   }
+   m.rev++;m.deadline=now;return true
   }
   if(m.leadSelection)return a.type==='lead-pick'&&pickLead(m,id,a,now)
   if(m.join){

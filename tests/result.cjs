@@ -20,3 +20,19 @@ renderRoundResult(el,null);assert(el.hidden);assert.equal(el.children.length,0)
 assert(resultCard(n,true).className.includes('report-result'))
 for(const path of ['index.html','online.html']){const html=fs.readFileSync(__dirname+'/../'+path,'utf8');assert(html.indexOf('src/components/result.js')<html.indexOf('src/components/report.js'))}
 console.log('Shared result UI: all human seats, spectator, draw, sale termination, settlement delta, repeated renders and page wiring passed')
+// Single-controller end gate: the restart/report cannot run during the result timer.
+{
+ const vm=require('node:vm'),source=fs.readFileSync(__dirname+'/../src/game.js','utf8')
+ const timerCode=source.slice(source.indexOf(' function finishRound('),source.indexOf(' const board=createBoardUI'))
+ const state={s:{phase:'end'},settlementReady:false,outcomeTimer:null,renderCount:0,reportRows:[],timers:new Map(),nextId:0}
+ state.setTimeout=(fn,ms)=>{assert.equal(ms,1500);state.timers.set(++state.nextId,fn);return state.nextId}
+ state.clearTimeout=id=>state.timers.delete(id);state.render=()=>state.renderCount++;state.report=row=>state.reportRows.push(row)
+ vm.runInNewContext(timerCode+'\nfinishRound({n:1})',state)
+ assert.equal(state.settlementReady,false);assert.equal(state.reportRows.length,0)
+ state.timers.get(state.outcomeTimer)()
+ assert.equal(state.settlementReady,true);assert.equal(state.reportRows[0].n,1)
+ assert.equal(state.renderCount,1)
+ assert(source.includes('if(starting||dealing||showingOutcome())return'))
+ assert(source.includes("if(settlementReady&&!$('box').open)"))
+ console.log('Single result timer gates settlement and restart, next-round control appears only at settlement')
+}

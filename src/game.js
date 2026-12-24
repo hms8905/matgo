@@ -2,9 +2,9 @@ async function game(){
  const $=id=>document.getElementById(id)
  const mode=new URLSearchParams(location.search).get('mode'),four=mode==='four',three=four||mode==='gostop',playerCount=three?3:2
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
- $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=30':'?mode=gostop&v=30';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=30':'?mode=four&v=30'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V30 · 4인':'달빛고스톱 V30'}
- $('online-link').href='online.html?v=30'+(four?'&mode=four':three?'&mode=gostop':'')
+ $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=31':'?mode=gostop&v=31';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=31':'?mode=four&v=31'
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V31 · 4인':'달빛고스톱 V31'}
+ $('online-link').href='online.html?v=31'+(four?'&mode=four':three?'&mode=gostop':'')
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)
  const {deal,act,ai,aiGo,aiGukjin,score,cards,defaults,options,special,specialForCard,remaining}=e
@@ -67,7 +67,8 @@ async function game(){
  const points=a=>score(a,rules)
  let s,timer,labels=false,drawDelay=620,decisionBusy=false,dealing=false
  const decision=createDecisionEffect($('decision-effect'))
- let outcomeTimer=null
+ let outcomeTimer=null,settlementReady=false
+ const showingOutcome=()=>s?.phase==='end'&&!settlementReady
  let storage
  try{storage=window.localStorage}catch{}
  const opponentLedgers=new Map()
@@ -77,8 +78,9 @@ async function game(){
  const tally=()=>{const [w,l,d]=ledger.data.count;return w+'승 '+l+'패 '+d+'무'+(four?' · 관전 '+(ledger.data.spectated||0):'')}
  const showPointReport=pointReport()
  function report(row){
-  if(decisionBusy||starting||dealing)return
+  if(decisionBusy||starting||dealing||showingOutcome())return
   clearTimeout(timer)
+  if(s.phase==="end")$("buttons").replaceChildren()
   if(three){gostopPointReport({row,data:ledger.data,names:allNames,seats:seatCount,saved:ledger.saved,next:s.phase==='end'?start:null,reset:()=>{ledger.reset();render();report()}});return}
   showPointReport({row,mine:ledger.data.mine,count:ledger.data.count,rows:ledger.data.rows,other:title[1],saved:ledger.saved,next:s.phase==='end'?start:null,nextLabel:ledger.over()?'100P로 다시 대결':'다음 판',reset:()=>{ledger.reset();render();report()}})
  }
@@ -86,7 +88,7 @@ async function game(){
  function finishRound(row){
   clearTimeout(outcomeTimer)
   const current=s
-  outcomeTimer=setTimeout(()=>{if(s===current&&s.phase==='end'&&!$('box').open&&!$('settings').open)report(row)},1500)
+  outcomeTimer=setTimeout(()=>{if(s===current&&s.phase==='end'){settlementReady=true;render();report(row)}},1500)
  }
  const board=createBoardUI({e,art,getSkin:()=>cardSkin,getRules:()=>rules})
  const {fitCards,card}=board
@@ -94,6 +96,9 @@ async function game(){
  function render(){
   clearTimeout(timer)
   if(starting||!s)return
+  $('new').disabled=showingOutcome()||dealing||decisionBusy
+  $('record').disabled=showingOutcome()
+  $('settings-open').disabled=showingOutcome()
   const view=contract.board(s,0);if(spectator()){view.hand=[];view.actions=[];view.spectator=true}
   if(four){$('four-summary').hidden=false;$('four-summary').textContent=roundInfo?allNames[roundInfo.sitter]+' · '+(roundInfo.forced?'광팔기 '+roundInfo.sellCards.length+'장 · '+roundInfo.price+'P씩':'자진 포기')+' · '+ledger.data.balance[roundInfo.sitter]+'P'+(spectator()?' · 관전 중':''):'4인 대기';if(spectator()&&!dealing&&s.phase!=='end'){const skip=document.createElement('button');skip.type='button';skip.id='skip-spectator';skip.textContent='이번 판 스킵';skip.onclick=skipSpectator;$('four-summary').append(' ',skip)}}
   const {mine,pick,actions}=board.render({...view,balance:balances()},{names:title,difficulty:three?title.map((_,k)=>aiIds[k]?levelOfId(aiIds[k]):null):rules.difficulty,locked:decisionBusy||dealing||spectator(),onReport:()=>report()})
@@ -103,11 +108,12 @@ async function game(){
   $('buttons').replaceChildren()
   $('status').textContent=(s.result?s.result.replace(/^유나 승리/,title[1]+' 승리').replace(/^내 승리/,title[0]+' 승리').replace(/^상대 ([12]) 승리/,(_,i)=>title[Number(i)]+' 승리'):'')||(s.phase==='total'?title[s.totalOwner]+' 총통 · 계속할까요?':s.phase==='gukjin'?'국진패 용도를 선택하세요':pick?'맞출 바닥패를 선택하세요':s.phase==='draw'?'패를 뒤집습니다':(s.turn||spectator())?title[s.turn]+' 차례':s.phase==='go'?'고를 부를까요?':'내 차례')+(s.phase!=='end'&&s.carry?' · 나가리 ×'+2**s.carry:'')+(s.phase!=='end'&&ruleEvent?' · '+ruleEvent.split(' · ')[0]:'')
   $('record').textContent=tally()+' · 포인트 내역 ›'
-  renderRoundResult($('round-result'),s.phase==='end'&&!decisionBusy&&!dealing?roundResult({winner:s.winner,me:0,names:title,spectator:spectator(),delta:s.result==='대결 종료'?null:ledger.data.rows[0]?.delta,round:s.result==='대결 종료'?null:ledger.data.rows[0]?.n,final:ledger.over(),saleEnded:!!s.saleEnded}):null)
+  renderRoundResult($('round-result'),showingOutcome()&&!decisionBusy&&!dealing?roundResult({winner:s.winner,me:0,names:title,spectator:spectator(),delta:s.result==='대결 종료'?null:ledger.data.rows[0]?.delta,round:s.result==='대결 종료'?null:ledger.data.rows[0]?.n,final:ledger.over(),saleEnded:!!s.saleEnded}):null)
   if(dealing){$('status').textContent='패를 나누는 중…';fitCards();return}
   if(decisionBusy){$('status').textContent='고 · 스톱 선언';fitCards();return}
   if(s.phase==='end'){
-   $('buttons').innerHTML='<button id="again">한 판 더</button>';if(ledger.over())$('again').textContent='100P로 다시 대결';$('again').onclick=start;fitCards();return
+   if(settlementReady&&!$('box').open){$('buttons').innerHTML='<button id="again">결산 확인</button>';$('again').onclick=()=>report(s.result==='대결 종료'?null:ledger.data.rows[0])}
+   fitCards();return
   }
   if(s.phase==='total'&&s.totalOwner===0&&!spectator()){
    $('buttons').innerHTML='<button id="total-stop">총통 승리</button><button id="total-continue">계속 ×4</button>'
@@ -280,9 +286,9 @@ async function game(){
   })
  }
  async function start(newTable=false){
-  if(starting||dealing)return
+  if(starting||dealing||showingOutcome())return
   const fresh=!s||newTable===true||ledger.over()
-  clearTimeout(outcomeTimer);renderRoundResult($('round-result'),null);decisionBusy=false;decision.cancel();ledger.restart()
+  clearTimeout(outcomeTimer);settlementReady=false;renderRoundResult($('round-result'),null);decisionBusy=false;decision.cancel();ledger.restart()
   clearTimeout(timer);flights.cancel();dealer.cancel();fourDealer?.cancel();clearEffect();picker.cancel()
   // Random and stored leaders are identities; only players seated this round can lead.
   const anyone=()=>ring[Math.floor(Math.random()*ring.length)]
@@ -392,7 +398,7 @@ async function game(){
   renderOrder()
  }
 
- $('settings-open').onclick=()=>{if(decisionBusy||starting||dealing)return;fillSettings(rules);if(four){$('bright-price').value=String(saleOptions.brightPrice);$('sell-double').checked=saleOptions.sellDouble}if(three){for(const id of allIds.slice(1)){$('profile-'+id).value=aiCharacters[allIds.indexOf(id)].profile;$('level-'+id).value=String(levelOfId(id));if(!four)$('join-'+id).checked=ring.includes(allIds.indexOf(id))}draftRing=ring.slice();renderOrder()}else{draftProfiles={[characterId]:personality};setDraft(characterId)};$('card-skin').value=cardSkin;clearTimeout(timer);settings.showModal()}
+ $('settings-open').onclick=()=>{if(decisionBusy||starting||dealing||showingOutcome())return;fillSettings(rules);if(four){$('bright-price').value=String(saleOptions.brightPrice);$('sell-double').checked=saleOptions.sellDouble}if(three){for(const id of allIds.slice(1)){$('profile-'+id).value=aiCharacters[allIds.indexOf(id)].profile;$('level-'+id).value=String(levelOfId(id));if(!four)$('join-'+id).checked=ring.includes(allIds.indexOf(id))}draftRing=ring.slice();renderOrder()}else{draftProfiles={[characterId]:personality};setDraft(characterId)};$('card-skin').value=cardSkin;clearTimeout(timer);settings.showModal()}
  $('settings-close').onclick=()=>settings.close()
  $('gallery-open').onclick=()=>{
   settings.close()
@@ -419,7 +425,7 @@ async function game(){
   settings.close();start(true)
  }
  settings.addEventListener('close',()=>{if(!dealing)render()})
- $('rules-open').onclick=()=>{if(decisionBusy||dealing||starting)return;
+ $('rules-open').onclick=()=>{if(decisionBusy||dealing||starting||showingOutcome())return;
   $('history').innerHTML='<h3>규칙과 조작법</h3>'+[...$(three?'gostop-rules':'rules').querySelectorAll('p')].map(p=>p.outerHTML).join('');if(four)$('history').innerHTML=$('history').innerHTML.replace('각 100P, 총 300P.','각 100P, 총 400P.').replace('외면·쇼당·광팔기는 이번 3인 모드에 포함되지 않습니다.','외면·쇼당은 포함되지 않습니다.')+'<p>4인: 각 100P, 총 400P. 선 필수 참가, 2·3번째 순서에서 참가 또는 포기. 둘 다 참가하면 마지막 사람이 광을 팝니다. 선 제외 두 참가자가 광값을 각각 지급. 기본 광 1P/장, 쌍피 1P/장, 설정 변경 가능. 자진 포기는 보상 없음, 연속 자진 포기는 금지. 빠진 손패는 덱에 합쳐집니다.</p>'
   $('box').showModal()
  }
@@ -428,14 +434,14 @@ async function game(){
  window.addEventListener('resize',fitCards)
  
  for(const [id,i] of [['ai-piles',1],['me-piles',0],...(three?[['ai2-piles',2]]:[])])$(id).onclick=()=>{
-  if(decisionBusy||dealing||starting)return
+  if(decisionBusy||dealing||starting||showingOutcome())return
   $('history').innerHTML='<h3>'+title[i]+'의 먹은 패</h3><div class="row">'+(s.won[i].map(c=>card(c)).join('')||'아직 없어요')+'</div>'
   $('box').showModal()
  }
  for(const id of ['ai-piles','me-piles',...(three?['ai2-piles']:[])])$(id).onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$(id).click()}}
  if(ledger.over()){
   s=deal(rules);s.phase='end';s.winner=three?balances().indexOf(Math.max(...balances())):ledger.data.mine?0:1;s.result='대결 종료'
-  s.hand=Array.from({length:playerCount},()=>[]);s.field=[];s.d=[];express(s.winner>0?'win':'lose',s.winner||1);render();report()
+  settlementReady=true;s.hand=Array.from({length:playerCount},()=>[]);s.field=[];s.d=[];express(s.winner>0?'win':'lose',s.winner||1);render();report()
  }else start()
 }
 game()

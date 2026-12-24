@@ -39,11 +39,13 @@ for(const n of [3,4]){
   assert(!model.advance(m,[{id:1,name:'Not an AI'}]));assert.equal(JSON.stringify(m.players),playersBefore)
   assert(model.advance(m,reserved,10000));assert(m.rev>rev)
   assert.equal(m.players[2].name,'New');assert.equal(m.players[2].ai,false)
-  assert.deepEqual(Array.from(m.records[2]),[0,0,0,0])
-  const snapshot=model.snapshot(m,2)
-  assert(snapshot.entry);assert.equal(snapshot.rows?.length??snapshot.table.rows.length,0)
+  const snapshot=model.snapshot(m,2),newRows=snapshot.rows??snapshot.table.rows
+  // A freshly dealt table can legally end immediately (e.g. a total in the field).
+  // Only rows from the new seat's entry revision may be included.
+  assert(snapshot.entry);assert(newRows.every(r=>r.seq>=m.historyStart[2]))
+  assert.equal(m.records[2].reduce((a,b)=>a+b),newRows.filter(r=>r.kind==='round'&&r.line!=='광팔기 · 포인트 소진').length)
   assert(snapshot.hand?.length||snapshot.join?.hand.length)
-  if(!balance.includes(0))assert.deepEqual(Array.from(m.balance),Array.from(balance))
+  if(!balance.includes(0)&&!newRows.length)assert.deepEqual(Array.from(m.balance),Array.from(balance))
   assert.equal(m.balance.reduce((a,b)=>a+b),n*100)
   assert(model.snapshot(m,0).rows?.length||model.snapshot(m,0).table.rows.length)
   assert(!model.snapshot(m,0).entry)
@@ -54,7 +56,8 @@ for(const n of [3,4]){
   for(let i=0;i<n;i++)if(!m.ready[i])assert(model.apply(m,i,{type:'ready'}))
   assert(model.advance(m,[{id:2,name:'Replacement'}],22000))
   assert.equal(m.players[2].name,'Replacement')
-  assert.deepEqual(Array.from(m.records[2]),[0,0,0,0])
+  const replacement=model.snapshot(m,2),newEntries=replacement.rows??replacement.table.rows
+  assert(newEntries.every(r=>r.seq>=m.historyStart[2]));assert.equal(m.records[2].reduce((a,b)=>a+b),newEntries.filter(r=>r.kind==='round'&&r.line!=='광팔기 · 포인트 소진').length)
   assert.equal(m.balance.reduce((a,b)=>a+b),n*100)
   assert(JSON.stringify(model.snapshot(m,2)).length<40000)
  }

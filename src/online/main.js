@@ -1,5 +1,5 @@
-import {onlineMotion} from './motion.js?v=30'
-import {guestSlots,roomSize,slotsOf,guestCount,full,modeName,seatOf,pileSeat,tableOf,tally,applyGuestBatch,liveJoin,guestAt,pendingAt,reservationCount,queueWanted,autoFillDeadline,pendingPromotions} from './session.js?v=30'
+import {onlineMotion} from './motion.js?v=31'
+import {guestSlots,roomSize,slotsOf,guestCount,full,modeName,seatOf,pileSeat,tableOf,tally,applyGuestBatch,liveJoin,guestAt,pendingAt,reservationCount,queueWanted,autoFillDeadline,pendingPromotions} from './session.js?v=31'
 const $=id=>document.getElementById(id)
 // 2 players: 1:1 맞고. 3 players: 고스톱. 4 players: 고스톱 where three play each round and
 // one sits out. Each room size has its own matchmaking queue.
@@ -14,6 +14,11 @@ const msg=(s)=>{$('notice').textContent=s}
 const show=name=>{for(const id of ['lobby','waiting','match'])$(id).hidden=id!==name;document.body.classList.toggle('in-match',name==='match');const p=name==='match'?$('online-side'):document.querySelector('.online-shell');if($('notice').parentElement!==p)p.append($('notice'))}
 const storageKey='moonlit-online-session-v27'
 let api,art,board,picker,skin='classic',roomCode=null,room=null,seat=null,view=null,match=null,busy=false,working=false,connected=false,unsubs=[],clearPresence=null,pendingCommands={},lastPublish=-1,presenceMap={},absentSince={},waitingSince=0,lastRefresh=0,autoPoll=0,actionPending=0,fillRequested=false,observer=null
+let presenceLoaded=false,peerLostAt=0,remoteClosed=null,closingRemote=false,lastExitRev=-1
+let resultStage=null,resultTimer=null,refreshEndReport=false
+const resetResult=()=>{clearTimeout(resultTimer);resultTimer=null;resultStage=null;refreshEndReport=false}
+const terminated=()=>!!(remoteClosed||view?.departure)
+const exitMatch=()=>seat===0&&!remoteClosed?exit():leaveLocal("대기실로 돌아왔습니다.")
 let queueOpen=null,autoFillAt=0,viewUnsub=null,queueWorking=false,queueRetryAt=0
 let presented=null,motion=null,motionBusy=false,presentationQueue=[],presentationGeneration=0,leadPicker=null
 const ruleKeys={2:'moonlit-rules-v10',3:'moonlit-gostop-rules-v18',4:'moonlit-four-rules-v19'}
@@ -47,13 +52,17 @@ function names(v=presented||view){
 // Point report from my perspective. 3/4 players reuse the offline 고스톱 statement,
 // rotated so that index 0 is always "나".
 function report(){
- if(!view||seat===null||motionBusy||view.phase==='lead')return
- const v=view,T=tableOf(v,names(v)),i=T.me,n=T.balance.length,next=v.phase==='end'&&!v.ready[i]&&connected?()=>send({type:'ready'}):null
- if(n===2){const j=1-i;showPointReport({row:v.phase==='end'&&v.rows?.[0]?.kind==='round'?policy.perspective(v.rows[0],i,names()[j]):null,mine:v.balance[i],count:[v.count[i],v.count[j],v.count[2]],rows:(v.rows||[]).map(r=>policy.perspective(r,i,names()[j])),other:names()[j],saved:true,next,nextLabel:v.matchOver?'100P로 재대결':'다음 판 준비'});return}
+ if(!view||seat===null||motionBusy||['lead','join'].includes(view.phase)||view.phase==='end'&&resultStage!=='settlement')return
+ const v=view,T=tableOf(v,names(v)),i=T.me,n=T.balance.length
+ const next=terminated()?exitMatch:v.phase==='end'&&!v.ready[i]&&connected&&!peerLostAt?()=>terminated()?exitMatch():send({type:'ready'}):null
+ const nextLabel=terminated()?'대기실로 돌아가기':v.matchOver?'100P로 재대결':'다음 판 준비'
+ const message=v.departure?(v.departure.player===i?'내가':'상대가')+(v.departure.duringRound?' 기권하여 대전이 종료되었습니다.':' 나가 기존 결산을 유지한 채 대전이 종료되었습니다.'):remoteClosed||null
+ if(v.phase==='end')$('buttons').replaceChildren()
+ if(n===2){const j=1-i;showPointReport({row:v.phase==='end'&&v.rows?.[0]?.kind==='round'?policy.perspective(v.rows[0],i,names()[j]):null,mine:v.balance[i],count:[v.count[i],v.count[j],v.count[2]],rows:(v.rows||[]).map(r=>policy.perspective(r,i,names()[j])),other:names()[j],saved:true,next,nextLabel,message});return}
  const rot=a=>a.slice(i).concat(a.slice(0,i)),idx=k=>k==null?null:(k-i+n)%n
  const rows=T.rows.map(r=>({...r,names:r.names?rot(r.names).map((n,k)=>k===0?'나':n):undefined,spectator:r.sitter===i,sitter:idx(r.sitter),winner:idx(r.winner),before:rot(r.before),after:rot(r.after),delta:r.after[i]-r.before[i],details:(r.details||[]).map(p=>({...p,payer:idx(p.payer),seat:idx(p.seat)}))}))
  const {wins,draws,losses,spectated}=tally(v),list=rot(T.names);list[0]='나'
- gostopPointReport({row:v.phase==='end'&&rows[0]?.kind==='round'?rows[0]:null,data:{balance:rot(T.balance),count:[wins,losses,draws],rows,spectated},names:list,seats:n,saved:true,next,reset:null})
+ gostopPointReport({row:v.phase==='end'&&rows[0]?.kind==='round'?rows[0]:null,data:{balance:rot(T.balance),count:[wins,losses,draws],rows,spectated},names:list,seats:n,saved:true,next,nextLabel,message,reset:null})
 }
 $('record').onclick=report
 // 4-player join phase: the two players after the dealer choose to play or sit out.
@@ -81,6 +90,7 @@ function renderJoin(v,locked){
   const note=h('참가하지 않으면 이번 판을 관전합니다. 자진 포기는 광값을 받지 않습니다.');actions.append(note)
   btn('참가',()=>send({type:'join'}),actions,!connected||locked||Date.now()<actionPending);btn('포기',()=>send({type:'sit'}),actions,!connected||locked||Date.now()<actionPending)
  }else actions.append(h(j.asking!=null?name(j.asking)+' 결정을 기다리는 중…':'곧 시작합니다'))
+ btn('나가기',()=>$('exit').click(),actions)
  $('four-join-title').textContent='4인 고스톱 · 참가 여부'
  if(!dlg.open)dlg.showModal()
  $('record').textContent=(t=>t.wins+'승 '+t.losses+'패 '+t.draws+'무 · 관전 '+t.spectated+' · 포인트 내역')(tally(v))
@@ -95,6 +105,16 @@ function renderLead(v,locked){
 }
 function render(v=presented||view,locked=false){
  if(!v||!room||motionBusy&&arguments.length===0)return
+ if(v.phase!=='end'&&!motionBusy)resetResult()
+ if(v.phase==='end'&&!motionBusy&&!locked&&!resultStage){
+  resultStage='outcome'
+  resultTimer=setTimeout(()=>{
+   if(resultStage!=='outcome'||presented?.phase!=='end')return
+   resultStage='settlement';render();report()
+  },1500)
+ }
+ locked=locked||terminated()||!!peerLostAt
+ $('record').disabled=v.phase==='end'&&resultStage!=='settlement'
  if(v.phase==='lead'){renderLead(v,locked);return}
  leadPicker?.close()
  if(v.phase==='join'){renderRoundResult($('round-result'),null);renderJoin(v,locked);return}
@@ -109,11 +129,15 @@ function render(v=presented||view,locked=false){
  const mine=!v.spectator&&v.actor===i,other=n===2?'상대':who(v.actor)
  const resultRow=(T?.rows||v.rows)?.[0]
  const delta=resultRow?.kind==='round'&&Array.isArray(resultRow.after)?resultRow.after[me]-resultRow.before[me]:null
- renderRoundResult($('round-result'),v.phase==='end'?roundResult({winner:v.winner,me:i,names:names(v),spectator:!!v.spectator,delta,round:v.round,final:v.matchOver,saleEnded:v.result==='광팔기 · 포인트 소진'}):null)
+ renderRoundResult($('round-result'),v.phase==='end'&&resultStage==='outcome'?roundResult({winner:v.winner,me:i,names:names(v),spectator:!!v.spectator,delta,round:v.round,final:v.matchOver,saleEnded:v.result==='광팔기 · 포인트 소진'}):null)
  if(v.phase==='end'){
   const ready=v.ready[me],count=v.ready.filter(Boolean).length,people=v.ready.length
-  btn(ready?(people===2?'상대 응답 대기':'다른 플레이어 대기'):v.matchOver?'100P로 재대결':'다음 판 준비',()=>send({type:'ready'}),$('buttons'),ready||!connected||locked)
-  $('status').textContent=v.result+(people===2?(v.ready[1-me]?' · 상대 준비 완료':''):' · 준비 '+count+'/'+people)
+  if(resultStage==='settlement'&&!$('box').open){
+   if(terminated())btn('결산 확인 · 대전 종료',report)
+   else if(ready)btn(people===2?'상대 응답 대기':'다른 플레이어 대기',()=>{},$('buttons'),true)
+   else btn('결산 확인',report)
+  }
+  $('status').textContent=v.result+(terminated()?' · 대전 종료':people===2?(v.ready[1-me]?' · 상대 준비 완료':''):' · 준비 '+count+'/'+people)
  }
  else if(v.phase==='deal')$('status').textContent='패를 나누는 중…'
  else if(v.phase==='motion')$('status').textContent='패 이동 중…'
@@ -123,6 +147,10 @@ function render(v=presented||view,locked=false){
  else if(v.phase==='total'){if(can){btn('총통 승리',()=>send({type:'total-stop'}));btn('계속 ×4',()=>send({type:'total-continue'}))}$('status').textContent=mine?'총통 · 선택하세요':other+' 총통'}
  else if(v.phase==='gukjin'){if(can){btn('열끗 유지',()=>send({type:'gukjin-animal'}));btn('쌍피 전환',()=>send({type:'gukjin-pip'}))}$('status').textContent=mine?'국진 용도 선택':other+' 국진 선택 중'}
  $('log').textContent=v.event||''
+ if(remoteClosed&&v.phase!=='end'){
+  $('status').textContent=remoteClosed;$('buttons').replaceChildren();btn('대기실로 돌아가기',exitMatch)
+ }else if(peerLostAt&&!terminated())$('status').textContent='상대 연결 복구 대기 중'
+ if(v.departure){const d=v.departure;msg((d.player===me?'내가':names(v)[d.player]||'상대')+(d.reason==='disconnect'?' 연결 끊김으로':' 나가서')+(d.duringRound?' 기권 처리되었습니다.':' 대전을 종료했습니다.'))}
  if(v.phase!=='end'&&v.carry)$('status').textContent+=' · 나가리 ×'+2**v.carry
  const {wins,draws,losses,spectated}=tally(v)
  $('record').textContent=wins+'승 '+losses+'패 '+draws+'무'+(T?' · 관전 '+spectated:'')+' · 포인트 내역'
@@ -133,7 +161,13 @@ function render(v=presented||view,locked=false){
 function accept(next){
  if(!next||view&&next.rev<view.rev)return
  if(view&&next.rev===view.rev){if(!motionBusy)render();return}
- picker?.cancel();if(view&&next.round!==view.round&&$('box').open)$('box').close();view=next;actionPending=0
+ picker?.cancel()
+ if(next.lastExit&&next.lastExit.rev>lastExitRev){lastExitRev=next.lastExit.rev;msg(next.lastExit.name+'님이 '+(next.lastExit.reason==='disconnect'?'연결이 끊겨':'나가서')+' AI가 이어서 플레이합니다.')}
+ if(view&&(next.round!==view.round||view.phase==='end'&&next.phase!=='end')){
+  resetResult();if($('box').open)$('box').close()
+ }
+ if(next.departure&&!view?.departure&&resultStage==='settlement')refreshEndReport=true
+ view=next;actionPending=0
  if(!presented&&!motionBusy&&next.rev!==0&&!next.entry){presented=next;render();return}
  presentationQueue.push(next);drainPresentation()
 }
@@ -151,7 +185,7 @@ async function drainPresentation(){
    presented=next
   }
  }finally{
-  if(token===presentationGeneration){motionBusy=false;render()}
+  if(token===presentationGeneration){motionBusy=false;render();if(refreshEndReport){refreshEndReport=false;report()}}
  }
 }
 // Human seats that still receive snapshots (AI seats and players who left do not).
@@ -180,9 +214,12 @@ async function hostAction(actor,a,expected){
  busy=true;try{await publish()}catch(err){msg('동기화 실패 · 연결을 다시 확인합니다. '+err.message)}finally{busy=false}
 }
 // Ready and same-draw lead selections may share a revision; normal turn actions cannot.
-async function processCommands(){
+async function processCommands(onlyLeave=false){
  if(!match||busy||lastPublish!==match.rev)return false
- const commands={...pendingCommands}, {applied,uids}=applyGuestBatch(model,match,room,commands)
+ const commands=Object.fromEntries(Object.entries(pendingCommands).filter(([,c])=>{
+  if(!onlyLeave)return true
+  try{return JSON.parse(c.action).type==='leave'}catch{return false}
+ })), {applied,uids}=applyGuestBatch(model,match,room,commands)
  for(const uid of uids)if(pendingCommands[uid]===commands[uid])delete pendingCommands[uid]
  if(!applied)return false
  busy=true;try{await publish()}catch{}finally{busy=false}
@@ -190,7 +227,7 @@ async function processCommands(){
 }
 async function send(a){
  sounds.unlockAudio()
- if(!view||!roomCode||!connected||motionBusy||presented?.rev!==view.rev||Date.now()<actionPending)return
+ if(!view||!roomCode||!connected||terminated()||peerLostAt||motionBusy||presented?.rev!==view.rev||Date.now()<actionPending||a.type==='ready'&&resultStage!=='settlement')return
  if(seat===0){
   if(a.type==='lead-pick'){
    // Put the host's click in the same ordered queue, even while publishing another claim.
@@ -322,13 +359,29 @@ function setSize(n){
  if(art)bindBoard()
 }
 async function leaveLocal(message){
- await detach();picker?.cancel();leadPicker?.close();if($('box').open)$('box').close();if($('four-join').open)$('four-join').close();presentationGeneration++;presentationQueue=[];motion?.cancel();renderRoundResult($('round-result'),null);motionBusy=false;presented=null;roomCode=null;room=null;seat=null;view=null;match=null;pendingCommands={};presenceMap={};lastPublish=-1;actionPending=0;absentSince={};fillRequested=false;autoFillAt=0;queueOpen=null;setSize(2);saveRoom();show('lobby');enable();msg(message||'대기실로 돌아왔습니다.')
+ await detach();resetResult();remoteClosed=null;closingRemote=false;presenceLoaded=false;peerLostAt=0;lastExitRev=-1;picker?.cancel();leadPicker?.close();if($('box').open)$('box').close();if($('four-join').open)$('four-join').close();presentationGeneration++;presentationQueue=[];motion?.cancel();renderRoundResult($('round-result'),null);motionBusy=false;presented=null;roomCode=null;room=null;seat=null;view=null;match=null;pendingCommands={};presenceMap={};lastPublish=-1;actionPending=0;absentSince={};fillRequested=false;autoFillAt=0;queueOpen=null;setSize(2);saveRoom();show('lobby');enable();msg(message||'대기실로 돌아왔습니다.')
+}
+async function closeRemote(message,fetchFinal=false){
+ if(closingRemote||remoteClosed||!roomCode)return
+ closingRemote=true;const code=roomCode
+ if(fetchFinal&&seat!==0){
+  try{const val=await api.read('views/'+code+'/'+api.uid);if(val&&roomCode===code){const v=JSON.parse(val.payload);if(v.rev===val.rev&&(v.me??v.seat)===seat)accept(v)}}catch{}
+ }
+ if(roomCode!==code)return
+ if(!view||['lead','join'].includes(view.phase)){await leaveLocal(message);return}
+ remoteClosed=message;peerLostAt=0;picker?.cancel();leadPicker?.close()
+ if($('four-join').open)$('four-join').close()
+ if($('box').open)$('box').close()
+ await detach()
+ if(roomCode!==code)return
+ msg(message);render()
+ if(!motionBusy&&view.phase==='end'&&resultStage==='settlement')report()
 }
 function subscribeView(code){
  if(viewUnsub||seat===0||seat===null||pendingAt(room,seat)||guestAt(room,seat)?.leaving)return
  viewUnsub=api.listen('views/'+code+'/'+api.uid,val=>{
-  if(roomCode!==code||!val||pendingAt(room,seat))return
-  try{const v=JSON.parse(val.payload);if((v.me??v.seat)!==seat||v.rev!==val.rev)return;accept(v);msg(size===2?'상대와 연결되었습니다.':'대전에 연결되었습니다.')}catch{msg('대전 데이터 읽기 오류')}
+  if(roomCode!==code||!val||remoteClosed||pendingAt(room,seat))return
+  try{const v=JSON.parse(val.payload);if((v.me??v.seat)!==seat||v.rev!==val.rev)return;const first=!view;accept(v);if(first&&!v.departure&&!v.lastExit)msg(size===2?'상대와 연결되었습니다.':'대전에 연결되었습니다.')}catch{msg('대전 데이터 읽기 오류')}
  },err=>{if(roomCode===code&&!guestAt(room,seat)?.leaving)msg('대전 데이터 접근 실패: '+err.message)})
 }
 async function syncQueue(force=false){
@@ -342,15 +395,15 @@ async function syncQueue(force=false){
 }
 async function attach(code,restored=null){
  const r=await api.read('rooms/'+code)
- if(!r)throw Error('방을 찾을 수 없어요.')
+ if(!r||r.status==='ended')throw Error('방이 이미 종료되었습니다.')
  const mySeat=seatOf(r,api.uid)
  if(mySeat===null)throw Error('이 방의 참가자가 아닙니다.')
  setSize(roomSize(r))
- roomCode=code;room=r;seat=mySeat;match=seat===0&&restored?model.restore(restored):null;lastPublish=-1;pendingCommands={};fillRequested=false;queueOpen=null;queueRetryAt=0;autoFillAt=0;waitingSince=Date.now();saveRoom();waiting();enable()
+ roomCode=code;room=r;seat=mySeat;remoteClosed=null;closingRemote=false;presenceLoaded=false;peerLostAt=0;lastExitRev=-1;resetResult();match=seat===0&&restored?model.restore(restored):null;lastPublish=-1;pendingCommands={};fillRequested=false;queueOpen=null;queueRetryAt=0;autoFillAt=0;waitingSince=Date.now();saveRoom();waiting();enable()
  clearPresence=await api.presence(code)
  unsubs.push(api.listen('rooms/'+code,async val=>{
   if(roomCode!==code)return
-  if(!val){await leaveLocal('방이 닫혔습니다.');return}
+  if(!val||val.status==='ended'){if(working&&seat===0)return;await closeRemote(view?.departure?'대전이 종료되었습니다.':'방장이 방을 종료했습니다. 미완료 판은 추가 정산하지 않습니다.',!!val);return}
   if(seatOf(val,api.uid)!==seat){if(!working)await leaveLocal('대기실 참가가 취소되었습니다.');return}
   room=val
   if(seat===0&&!match&&val.status==='waiting')await startHost()
@@ -359,7 +412,7 @@ async function attach(code,restored=null){
   if(!view)waiting()
   if(view){renderRoster();render()}
  },err=>msg('방 연결 오류: '+err.message)))
- unsubs.push(api.listen('presence/'+code,v=>{presenceMap=v||{}},err=>msg(err.message)))
+ unsubs.push(api.listen('presence/'+code,v=>{presenceMap=v||{};presenceLoaded=true},err=>msg(err.message)))
  if(seat===0){
   if(api.listenCommands)unsubs.push(api.listenCommands(code,(uid,command)=>{
    if(roomCode!==code)return
@@ -423,15 +476,21 @@ async function pollAuto(){
 }
 async function exit(){
  if(!roomCode||working)return
+ if(remoteClosed){await leaveLocal();return}
  if(busy||autoPoll||queueWorking||pendingAt(room,seat)&&room?.status==='advancing'){msg('방 상태를 변경하는 중입니다. 잠시 후 다시 시도해 주세요.');return}
- working=true;let stay=false;const code=roomCode,r=room
+ working=true;let stay=false,closed=false;const code=roomCode,r=room
  try{
-  if(!connected)return
+  if(!connected){await leaveLocal('연결이 끊겨 대기실로 돌아왔습니다.');return}
   if(seat===0){
    // 1:1 forfeits the round; a 고스톱 table simply closes when the host leaves.
-   if(size===2&&match&&match.s?.phase!=='end'&&connected)await hostAction(0,{type:'leave'},match.rev)
-   if(match&&connected)await api.write('rooms/'+code+'/status','ended')
-   if(r.mode==='auto')try{await api.clearWait(size)}catch{};await detach();if(match)await new Promise(resolve=>setTimeout(resolve,500));await api.cleanup(code,(await api.read('rooms/'+code))||r)
+   if(size===2&&match&&!match.departure){
+    if(lastPublish!==match.rev)await publish()
+    await hostAction(0,{type:'leave'},match.rev)
+    if(lastPublish!==match.rev)await publish()
+    if(!match.departure||lastPublish!==match.rev)throw Error('기권 결산을 전송하지 못했습니다.')
+   }
+   if(match&&connected){await api.write('rooms/'+code+'/status','ended');closed=true}
+   if(r.mode==='auto')try{await api.clearWait(size)}catch{};await detach();if(match)await new Promise(resolve=>setTimeout(resolve,1200));await api.cleanup(code,(await api.read('rooms/'+code))||r)
   }
   else{
    // Before play, release the slot; after play, let the host process leave or the presence timeout.
@@ -439,23 +498,35 @@ async function exit(){
    if(!released){
     if(liveJoin(r)){
      if(!await api.requestLeave(code)){const latest=await api.read('rooms/'+code);if(latest&&seatOf(latest,api.uid)!==null){stay=true;msg('다음 판 준비 중입니다. 잠시 후 다시 취소해 주세요.')}return}
-    }else if(view&&(view.phase!=='end'||size>2))await api.write('commands/'+code+'/'+api.uid,{rev:view.rev,action:JSON.stringify({type:'leave'})})
+    }else if(view&&!view.departure){
+     let sent=false,error
+     for(let attempt=0;attempt<3&&!sent;attempt++){
+      try{const latest=await api.read('views/'+code+'/'+api.uid);await api.write('commands/'+code+'/'+api.uid,{rev:latest?.rev??view.rev,action:JSON.stringify({type:'leave'})});sent=true}catch(err){error=err}
+     }
+     if(!sent)throw error
+    }
    }
    await detach()
   }
- }catch(err){if(pendingAt(room,seat)){stay=true;msg('예약 취소 실패 · 잠시 후 다시 시도해 주세요.')}else msg('연결 종료 요청 실패: '+err.message)}
+ }catch(err){stay=!closed;msg('연결 종료 요청 실패 · 잠시 후 다시 시도해 주세요. '+err.message)}
  finally{if(!stay)await leaveLocal('대기실로 돌아왔습니다.');working=false;enable()}
 }
 $('auto').onclick=()=>launch('auto');$('create').onclick=()=>launch('private');$('join-form').onsubmit=x=>{x.preventDefault();launch('join')}
-$('cancel').onclick=exit;$('exit').onclick=()=>{if(confirm(size===2?'대전을 종료할까요? 진행 중인 판은 기권 처리될 수 있습니다.':seat===0?'방을 닫을까요? 모든 참가자의 대전이 종료됩니다.':'대전에서 나갈까요? 내 자리는 AI가 이어서 플레이합니다.'))exit()}
+const confirmExit=()=>terminated()||confirm(!view?'대기 중인 방에서 나갈까요?':size===2?'대전을 종료할까요? 진행 중인 판은 기권 처리되어 남은 포인트가 상대에게 넘어갑니다.':seat===0?'방을 닫을까요? 모든 참가자의 대전이 종료됩니다.':'대전에서 나갈까요? 내 자리는 AI가 이어서 플레이합니다.')
+$('cancel').onclick=exit;$('exit').onclick=()=>{if(confirmExit())exit()}
+document.querySelector('header .online-back')?.addEventListener('click',async ev=>{
+ if(!roomCode)return
+ ev.preventDefault();if(!confirmExit())return
+ const url=ev.currentTarget.href;await exit();if(!roomCode)location.href=url
+})
 $('fill-start').onclick=async()=>{if(seat!==0||match||fillRequested)return;fillRequested=true;waiting();await startHost();if(!match){fillRequested=false;waiting()}}
 $('four-join').addEventListener('cancel',ev=>ev.preventDefault())
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(roomCode);msg('방 코드를 복사했습니다.')}catch{msg('방 코드: '+roomCode+' · 직접 복사해 주세요.')}}
 let ticks=0
 setInterval(async()=>{
- if(!roomCode||!room)return
- if(view){leadPicker?.tick();const left=Math.max(0,Math.ceil((view.deadline-Date.now())/1000));$('timer').textContent=view.phase==='end'?'':left+'초';if(actionPending&&Date.now()>actionPending){actionPending=0;render()}}
- if(!connected)return
+ if(!roomCode||!room||remoteClosed)return
+ if(view){leadPicker?.tick();const left=Math.max(0,Math.ceil((view.deadline-Date.now())/1000));$('timer').textContent=peerLostAt?'재접속 '+Math.max(0,Math.ceil((60000-Date.now()+peerLostAt)/1000))+'초':view.phase==='end'?'':left+'초';if(actionPending&&Date.now()>actionPending){actionPending=0;render()}}
+ if(!connected||!presenceLoaded)return
  if(seat===0&&room.mode==='auto'&&!busy&&!working&&!autoPoll){
   try{await syncQueue()}catch{}
   if(room.status==='waiting'&&!full(room)&&++ticks%6===0)pollAuto()
@@ -477,10 +548,33 @@ setInterval(async()=>{
   syncAutoFill();if(autoFillAt&&Date.now()>=autoFillAt)fillRequested=true
   await startHost();return
  }
- if(seat!==0){if(!view&&room.status==='waiting')syncAutoFill();if(!presenceMap[room.host]&&(view||pendingAt(room,seat))){msg('방장 연결이 끊겼습니다. 잠시 기다리거나 나가기를 선택해 주세요.')}return}
+ if(seat!==0){
+  if(!view&&room.status==='waiting')syncAutoFill()
+  if(!presenceMap[room.host]&&(view||pendingAt(room,seat)||room.status==='waiting')&&!terminated()){
+   if(!peerLostAt){peerLostAt=Date.now();picker?.cancel();msg('방장 연결이 끊겼습니다. 60초 동안 재접속을 기다립니다.');render()}
+   if(Date.now()-peerLostAt>=60000)await closeRemote('방장이 60초 이내 재접속하지 않아 대전을 종료했습니다. 미완료 판은 추가 정산하지 않습니다.')
+  }else if(peerLostAt){peerLostAt=0;msg('방장과 다시 연결되었습니다.');render()}
+  return
+ }
  if(!match||busy||working)return
  if(match.transition||room.status==='advancing'){await advanceHost();return}
  if(lastPublish!==match.rev){busy=true;try{await publish()}catch{}finally{busy=false};return}
+ if(match.departure)return
+ if(size===2){
+  const uid=room.guest?.uid
+  if(uid&&!presenceMap[uid]){
+   if(await processCommands(true))return
+   if(!peerLostAt){peerLostAt=Date.now();picker?.cancel();msg('상대 연결이 끊겼습니다. 60초 동안 재접속을 기다립니다.');render()}
+   if(Date.now()-peerLostAt>=60000){peerLostAt=0;await hostAction(1,{type:'leave',reason:'disconnect'},match.rev)}
+   return
+  }
+  if(peerLostAt){
+   if(await processCommands(true))return
+   match.deadline+=Date.now()-peerLostAt;peerLostAt=0;match.motion=null;match.rev++;busy=true
+   try{await publish();msg('상대와 다시 연결되었습니다.')}catch{}finally{busy=false}
+   return
+  }
+ }
  if(await processCommands())return
  if(liveJoin(room)){
   for(const slot of slotsOf(room)){
@@ -488,7 +582,7 @@ setInterval(async()=>{
    const id=p.uid
    if(presenceMap[id])delete absentSince[id];else absentSince[id]||=Date.now()
    const gone=!!p.leaving||(!presenceMap[id]&&Date.now()-absentSince[id]>=60000)
-   if(!p.pending&&!match.players?.[i]?.ai&&gone){await hostAction(i,{type:'leave'},match.rev);return}
+   if(!p.pending&&!match.players?.[i]?.ai&&gone){await hostAction(i,{type:'leave',reason:p.leaving?'leave':'disconnect'},match.rev);return}
    if((p.pending&&gone)||(!p.pending&&match.players?.[i]?.ai)){
     busy=true;try{await api.releasePlaying(roomCode,slot,id);room=await api.read('rooms/'+roomCode)}catch{}finally{busy=false;delete absentSince[id]}
     return
@@ -500,9 +594,9 @@ setInterval(async()=>{
  for(const [k,uid] of viewers(match)){
   if(k===0)continue
   if(presenceMap[uid]){delete absentSince[uid];continue}
-  if(size===2&&match.s?.phase==='end')continue
+  if(size===2)continue
   absentSince[uid]||=Date.now()
-  if(Date.now()-absentSince[uid]>=60000){delete absentSince[uid];await hostAction(k,{type:'leave'},match.rev);return}
+  if(Date.now()-absentSince[uid]>=60000){delete absentSince[uid];await hostAction(k,{type:'leave',reason:'disconnect'},match.rev);return}
  }
  if(!match.join&&match.s?.phase==='end')return
  if(model.aiStep(match)){busy=true;try{await publish()}catch{}finally{busy=false};return}
@@ -514,7 +608,7 @@ function bindBoard(){
  motion=onlineMotion({art,cards:e.cards,element:$,sounds,names})
  observer?.disconnect();observer=new ResizeObserver(()=>requestAnimationFrame(()=>board.fitCards()));observer.observe($('hand'));observer.observe($('field'))
  for(const id of ['field','hand'])$(id).onclick=ev=>{
-  if(!presented||['join','lead'].includes(presented.phase)||presented.spectator||motionBusy||!connected||presented.rev!==view?.rev||Date.now()<actionPending)return
+  if(!presented||['join','lead'].includes(presented.phase)||presented.spectator||motionBusy||!connected||terminated()||peerLostAt||presented.rev!==view?.rev||Date.now()<actionPending)return
   if(ev.target.closest('[data-bomb-draw]')){send({type:'bomb-draw'});return}
   const el=ev.target.closest('button[data-id]');if(!el)return
   const cardId=Number(el.dataset.id),c=presented.hand.find(c=>c.id===cardId)
@@ -523,7 +617,7 @@ function bindBoard(){
  }
  for(const [id,pos] of [['me-piles',-1],['ai-piles',0],['ai2-piles',1]]){
   const el=$(id);if(!el)continue
-  el.onclick=()=>{if(!presented||presented.phase==='lead'||!board||motionBusy)return;const k=pileSeat(presented,pos);if(k===null)return;const h=$('history');h.className='';h.replaceChildren();const title=document.createElement('h3');title.textContent=names(presented)[k]+'의 먹은 패';const row=document.createElement('div');row.className='row';row.innerHTML=presented.won[k].map(c=>board.card(c)).join('')||'아직 없어요';h.append(title,row);$('box').showModal()}
+  el.onclick=()=>{if(!presented||presented.phase==='lead'||!board||motionBusy||presented.phase==='end'&&resultStage!=='settlement')return;const k=pileSeat(presented,pos);if(k===null)return;const h=$('history');h.className='';h.replaceChildren();const title=document.createElement('h3');title.textContent=names(presented)[k]+'의 먹은 패';const row=document.createElement('div');row.className='row';row.innerHTML=presented.won[k].map(c=>board.card(c)).join('')||'아직 없어요';h.append(title,row);$('box').showModal()}
   el.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();el.click()}}
  }
 }
@@ -536,8 +630,8 @@ async function init(){
   bindBoard()
   picker=createSpecialPicker({art,describe:c=>c.m?c.m+'월 '+c.k:'조커 '+(view?.rules||rules).jokerPip+'피',getView:()=>presented,getToken:()=>view?.rev,onChoose:send})
   window.addEventListener('resize',()=>board.fitCards())
-  const {connect}=await import('./firebase.js?v=30');api=await connect()
-  api.listen('.info/connected',v=>{connected=!!v;enable();if(!v)msg('네트워크 연결을 기다리는 중…');else if(!roomCode)msg('온라인 서비스에 연결되었습니다.');else if(seat===0&&room?.mode==='auto'){queueOpen=null}if(view)render();else if(room)waiting()})
+  const {connect}=await import('./firebase.js?v=31');api=await connect()
+  api.listen('.info/connected',v=>{connected=!!v;enable();if(!v)msg('네트워크 연결을 기다리는 중…');else if(!roomCode)msg('온라인 서비스에 연결되었습니다.');else if(remoteClosed)msg(remoteClosed);else if(seat===0&&room?.mode==='auto'){queueOpen=null}if(view)render();else if(room)waiting()})
   enable();msg('온라인 서비스에 연결되었습니다.')
   let saved;try{saved=JSON.parse(sessionStorage.getItem(storageKey)||'null')}catch{}
   if(saved?.uid===api.uid&&saved.code){try{await attach(saved.code,saved.match)}catch{await leaveLocal('이전 방을 복구하지 못했습니다.')}}
@@ -546,7 +640,7 @@ async function init(){
 $('guide').onclick=()=>{const on=document.body.classList.toggle('show-labels');$('guide').setAttribute('aria-pressed',String(on))}
 $('sound').onclick=()=>sounds.toggle($('sound'))
 $('gallery-open').onclick=()=>{if(board)showCardGallery({cards:e.cards,card:board.card,cardSkin:skin})}
-$('box').addEventListener('close',()=>{$('history').classList.remove('gallery','statement')})
+$('box').addEventListener('close',()=>{if(!$('box').open){$('history').classList.remove('gallery','statement');if(!motionBusy&&view?.phase==='end')render()}})
 $('card-skin').value=skin
 $('card-skin').onchange=()=>{skin=$('card-skin').value==='anime'?'anime':'classic';try{localStorage.setItem('moonlit-card-skin-v13',skin)}catch{}}
 init()

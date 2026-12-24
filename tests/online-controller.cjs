@@ -3,14 +3,14 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const read=p=>fs.readFileSync(__dirname+'/../'+p,'utf8')
 const session=read('src/online/session.js').replace(/^export /gm,'')
 const main=read('src/online/main.js').replace(/^import .*$/gm,'').replace(/\ninit\(\)\s*$/,'')
-const nodes=new Map(),motionEvents=[],messages=[],saved=[]
-const el=id=>{if(!nodes.has(id))nodes.set(id,{value:'2',hidden:false,addEventListener(){},classList:{toggle(){}},replaceChildren(){}});return nodes.get(id)}
-const sandbox={assert,console,URLSearchParams,location:{search:''},document:{getElementById:el,body:{classList:{toggle(){}}}},localStorage:{getItem:()=>null},sessionStorage:{setItem:(k,v)=>saved.push(JSON.parse(v)),removeItem(){}},saved,
+const nodes=new Map(),motionEvents=[],messages=[],saved=[],reportCalls=[],scheduled=new Map(),overlays=[];let clockId=0
+const el=id=>{if(!nodes.has(id))nodes.set(id,{value:'2',hidden:false,addEventListener(){},setAttribute(){},classList:{toggle(){}},children:[],replaceChildren(){this.children=[]},append(...x){this.children.push(...x)},close(){this.open=false}});return nodes.get(id)}
+const sandbox={assert,console,URLSearchParams,location:{search:''},document:{getElementById:el,querySelector:el,createElement:()=>({setAttribute(){}}),body:{classList:{toggle(){}}}},localStorage:{getItem:()=>null},sessionStorage:{setItem:(k,v)=>saved.push(JSON.parse(v)),removeItem(){}},saved,
  engine:n=>({cards:[],options:x=>x||{},defaults:{}}),onlineModel:e=>({create:()=>({rev:0})}),pointPolicy:()=>({}),createGameSound:()=>({unlockAudio(){}}),
  mountGameBoard:()=>{nodes.set('decision-effect',{});nodes.set('special-effect',{})},
- mountRuleSettings(){},fillRuleSettings(){},pointReport:()=>()=>{},setInterval(){},ResizeObserver:class{observe(){}disconnect(){}},
+ mountRuleSettings(){},fillRuleSettings(){},pointReport:()=>x=>reportCalls.push(x),roundResult:x=>x,renderRoundResult:(el,r)=>overlays.push(r),setTimeout:f=>{scheduled.set(++clockId,f);return clockId},clearTimeout:id=>scheduled.delete(id),setInterval(){},ResizeObserver:class{observe(){}disconnect(){}},
  createBoardUI:()=>({fitCards(){}}),onlineMotion:({element})=>{const target=element('decision-effect');motionEvents.push(target);return {cancel(){target.cancelled=true}}},
- motionEvents,messages}
+ motionEvents,messages,reportCalls,scheduled,overlays}
 const result=vm.runInNewContext(session+'\n'+main+`
 (async()=>{
  art=()=>'';bindBoard();const old=motionEvents[0]
@@ -83,6 +83,17 @@ const result=vm.runInNewContext(session+'\n'+main+`
  seat=2;subscribeView('TESTCODE');assert.equal(listens,1)
  assert.deepEqual(Array.from(viewers(match).map(x=>x[1])),['h','g','n','n2'])
  seat=0
+ // An authoritative end snapshot never exposes ready before the win/loss interval.
+ resetResult();seat=0;size=2;room={host:'h',name:'Host',guest:{uid:'g',name:'Guest'},status:'playing'};roomCode='TESTCODE'
+ view=presented={rev:42,phase:'end',seat:0,round:2,handCounts:[0,0],won:[[],[]],balance:[105,95],count:[1,0,0],ready:[false,false],rows:[],winner:0,result:'내 승리'};motionBusy=false;board={render(){},fitCards(){}}
+ render();assert.equal(resultStage,'outcome');assert(overlays.at(-1));assert.equal($('buttons').children.length,0);assert($('record').disabled)
+ report();assert.equal(reportCalls.length,0)
+ render();assert.equal(scheduled.size,1)
+ scheduled.get(resultTimer)();assert.equal(resultStage,'settlement');assert.equal(overlays.at(-1),null)
+ assert.equal(reportCalls.at(-1).nextLabel,'다음 판 준비');assert.equal($('buttons').children.length,0)
+ view.departure={player:1,duringRound:false};report();assert.equal(reportCalls.at(-1).nextLabel,'대기실로 돌아가기')
+ resetResult()
+ console.log('Online victory interval, settlement-only ready and terminal return action passed')
  console.log('Board remount recreates motion, room-start roster race rolls back, explicit AI fill, mode selection, no solo auto start, reserved-view guard, live queue and persisted atomic promotion retry passed')
 })()
 `,sandbox)

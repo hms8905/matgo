@@ -18,24 +18,36 @@ function createBoardUI({e,art,getSkin,getRules}){
  const $=id=>document.getElementById(id)
  const describe=c=>c.m?c.m+'월 '+c.k:'조커 '+(Number(getRules().jokerPip)||2)+'피'
  const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
- const compact=()=>window.matchMedia('(max-width: 900px), (max-height: 640px) and (max-width: 1200px)').matches
+ const compact=()=>window.matchMedia('(max-width: 900px), (max-height: 640px)').matches
  // Fit the actual visible card count within its allocated rectangle. This
  // also handles late-game fields, two-card choices, and rotation.
  function fitCards(){
   for(const id of ['hand','field']){
    const el=$(id)
-   if(!compact()){el.style.removeProperty('--fit-card');continue}
    const css=getComputedStyle(el)
    const w=el.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)-2
-   const h=el.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom)-3
+   const h=el.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom)-5
    const n=el.querySelectorAll('.card').length||1
    const gap=parseFloat(css.columnGap)||0, rowGap=parseFloat(css.rowGap)||0
    let best=0
-   const cap=id==='hand'?66:60
-   for(let cols=1;cols<=n;cols++){
-    const rows=Math.ceil(n/cols)
-    const maxW=(w-(cols-1)*gap)/cols, maxH=(h-(rows-1)*rowGap)/rows/1.5
-    best=Math.max(best,Math.min(maxW,maxH,cap))
+   const cap=compact()?(id==='hand'?66:60):80
+   // Preserve same-month groups, including overlapping ppuk piles. Pack groups
+   // in DOM order (flex wrapping cannot break a group across two rows).
+   const groups=id==='field'?Array.from(el.querySelectorAll('.field-group'),g=>({count:g.querySelectorAll('.card').length,stack:g.classList.contains('ppuk-stack')})):[]
+   const isCompact=compact()
+   for(let size=cap;size>=8;size--){
+    const items=groups.length?groups.flatMap(({count,stack})=>{
+     if(stack)return [{w:size*(1+.26*(count-1)),h:size*1.5+(isCompact?7:13)}]
+     if(isCompact)return Array.from({length:count},()=>({w:size,h:size*1.5}))
+     return [{w:size*count+8,h:size*1.5+8}]
+    }):Array.from({length:n},()=>({w:size,h:size*1.5}))
+    let line=0,lineHeight=0,total=0,valid=true
+    for(const item of items){
+     if(item.w>w){valid=false;break}
+     if(line&&line+gap+item.w>w){total+=lineHeight+rowGap;line=0;lineHeight=0}
+     line+=(line?gap:0)+item.w;lineHeight=Math.max(lineHeight,item.h)
+    }
+    if(valid&&total+lineHeight<=h){best=size;break}
    }
    el.style.setProperty('--fit-card',Math.max(8,Math.floor(best))+'px')
   }

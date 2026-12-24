@@ -2,7 +2,7 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-
 import {getAuth,setPersistence,browserSessionPersistence,signInAnonymously} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'
 import {getDatabase,ref,get,set,update,remove,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,query,orderByChild,startAt,limitToFirst,serverTimestamp,runTransaction} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js'
 import {firebaseConfig} from './config.js?v=27'
-import {guestSlots,roomSize,slotsOf,guestCount,full,waitQueue,liveJoin,joinable} from './session.js?v=30'
+import {guestSlots,roomSize,slotsOf,guestCount,full,waitQueue,liveJoin,joinable} from './session.js?v=31'
 export async function connect(){
  const app=initializeApp(firebaseConfig),auth=getAuth(app)
  await setPersistence(auth,browserSessionPersistence)

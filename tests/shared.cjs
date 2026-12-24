@@ -34,8 +34,8 @@ for(const f of ['index.html','online.html']){
  for(const k of Object.keys(e.defaults).filter(k=>k!=='difficulty'))assert(fields.includes('name="'+k+'"'),k+' missing shared control')
 }
 const nodes={}
-const el=id=>nodes[id]??={innerHTML:'',style:{removeProperty(){}},querySelector(){return {}},classList:{toggle(){}}}
-const sandbox={document:{getElementById:el},window:{matchMedia:()=>({matches:false})},e}
+const el=id=>nodes[id]??={innerHTML:'',clientWidth:800,clientHeight:130,style:{removeProperty(){},setProperty(){}},querySelector(){return {}},querySelectorAll(){return []},classList:{toggle(){}}}
+const sandbox={document:{getElementById:el},window:{matchMedia:()=>({matches:false})},getComputedStyle:()=>({paddingLeft:'0',paddingRight:'0',paddingTop:'0',paddingBottom:'0',columnGap:'6',rowGap:'6'}),e}
 const make=vm.runInNewContext(read('src/components/board.js')+'\ncreateBoardUI',sandbox)
 const b=make({e,art:()=>'/card.webp',getSkin:()=> 'classic',getRules:()=>e.defaults})
 const s=e.deal(e.defaults,0)

@@ -42,6 +42,7 @@ export function onlineMotion({art,cards,element,sounds,names}){
   return flights.fly({src:art(cards[move.id]),from:old||fromFallback,target,to:toFallback,via,duration:d,delay:move.from==='field'&&move.to.startsWith('pile')?Math.min(150,d*.26):0,flip:move.from==='deck'||!old&&move.from.startsWith('hand')})
  }
  async function run(previous,next,render){
+  if(next.departure){render(next,false);return}
   const token=generation,frames=next.motion?.rev===next.rev?next.motion.frames:[],self=next.spectator?-1:next.seat,labels=names(next)
   const showLead=async(count,self)=>{
    const lead=next.lead

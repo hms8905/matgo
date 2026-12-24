@@ -31,7 +31,7 @@ details{margin:13px 4px;color:#bdada9;font-size:13px;line-height:1.6}details p{m
 /* Compact screens: keep the entire match within the visible viewport.
    The layout reserves the hand and capture areas before fitting cards. */
 #rules-open{display:none}
-@media (max-width:900px), (max-height:640px) and (max-width:1200px){
+@media (max-width:900px), (max-height:640px){
  html,body{width:100%;height:100%;overflow:hidden}
  main{width:100%;max-width:none;height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);gap:5px;padding:max(5px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
  header{min-width:0;align-items:center;padding:0;gap:4px;height:36px}
@@ -73,7 +73,7 @@ details{margin:13px 4px;color:#bdada9;font-size:13px;line-height:1.6}details p{m
  #history .row{padding:3px;gap:5px}#history .card{width:42px}
 }
 /* Wide, low mobile screens: more table width, less non-playable chrome. */
-@media (orientation:landscape) and (max-height:640px) and (max-width:1200px){
+@media (orientation:landscape) and (max-height:640px){
  main{gap:3px}
  header{height:30px}nav button{min-height:27px;padding:3px 7px}
  article{grid-template-columns:clamp(105px,22vw,215px) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
@@ -121,7 +121,7 @@ details{margin:13px 4px;color:#bdada9;font-size:13px;line-height:1.6}details p{m
 .rule-note{font-size:11px;color:#c7b5b6;line-height:1.45;margin:5px 0}
 .settings-footer{border-top:1px solid #665047}.settings-footer p{margin:0 0 8px;font-size:11px;color:#d2bfc0}
 .settings-footer>div{display:flex;justify-content:space-between;gap:8px}#apply-rules{background:#a44759;border-color:#d69991}
-@media(max-width:900px), (max-height:640px) and (max-width:1200px){
+@media(max-width:900px), (max-height:640px){
  .settings-head,.settings-footer{padding:9px 12px}.settings-head h2{font-size:17px}
  .settings-body{padding:4px 12px 9px}.settings-footer button{padding:6px 11px;font-size:13px}
 }
@@ -149,7 +149,7 @@ details{margin:13px 4px;color:#bdada9;font-size:13px;line-height:1.6}details p{m
 .statement details{text-align:left;padding:7px 0;border-bottom:1px solid #ffffff20;margin:0}
 .statement summary{color:#f6ddc5;white-space:pre-wrap}
 .statement .reset{margin-top:15px;font-size:12px}
-@media(max-width:900px),(max-height:640px) and (max-width:1200px){
+@media(max-width:900px),(max-height:640px){
  #record{font-size:11px;padding:1px 4px;border:0;line-height:1.2}
  .character-info p{flex-shrink:1;min-height:0}
 }
@@ -167,13 +167,13 @@ details{margin:13px 4px;color:#bdada9;font-size:13px;line-height:1.6}details p{m
 .settlement-balances span{font-size:11px;color:#d7bca8}
 .settlement-balances strong{font-size:25px;line-height:1.2;color:#ffe1ac}
 .settlement-balances small{font-size:12px;color:#decac3}
-@media(max-width:900px),(max-height:640px) and (max-width:1200px){
+@media(max-width:900px),(max-height:640px){
  .score .wallet{padding:3px 6px;font-size:10px;gap:4px}
  .score .wallet b{font-size:17px}
  .round-score{gap:3px}.round-score>span{font-size:9px}
  .version{font-size:9px}
 }
-@media(orientation:landscape) and (max-height:640px) and (max-width:1200px){
+@media(orientation:landscape) and (max-height:640px){
  .score .wallet{padding:1px 5px}.score .wallet b{font-size:15px}
 }
 @media(max-width:350px){
@@ -190,7 +190,7 @@ details{margin:13px 4px;color:#bdada9;font-size:13px;line-height:1.6}details p{m
 .bomb-card b{font-size:clamp(9px,1.2vw,14px);white-space:nowrap}.bomb-card small{font-size:9px;white-space:nowrap}
 .backrow .bomb-back{color:#ffe4b4;font-size:9px;text-align:center;background:#68334c}
 #buttons{flex-wrap:wrap}#buttons .special-action{font-size:12px;padding:5px 9px;min-width:0;min-height:26px;background:#9b4d34}
-@media(max-width:900px),(max-height:640px) and (max-width:1200px){
+@media(max-width:900px),(max-height:640px){
  .field .ppuk-stack{padding:0 0 5px}
  .ppuk-marker{font-size:8px;padding:1px 3px}
  #buttons .special-action{font-size:10px;min-height:23px;padding:3px 6px}
@@ -221,7 +221,7 @@ details{margin:13px 4px;color:#bdada9;font-size:13px;line-height:1.6}details p{m
 .shake-effect{top:50%;transform:translate(-50%,-50%);background:#173e51f5;border-color:#a8e4ff;color:#e1f8ff;padding:7px 12px}
 .reveal-cards{display:flex;gap:5px;justify-content:center;margin-top:5px}
 .reveal-cards img{display:block;width:clamp(26px,5vw,58px);max-width:20vw;max-height:18dvh;aspect-ratio:2/3;object-fit:contain;border-radius:3px;box-shadow:0 2px 4px #080e18}
-@media(max-width:900px),(max-height:640px) and (max-width:1200px){
+@media(max-width:900px),(max-height:640px){
  .hand .card.special-ready{box-shadow:0 0 0 2px #ffb25e,0 2px 0 #9b432a}
  .hand .card.shake-ready{box-shadow:0 0 0 2px #b9edff,0 2px 0 #4383a4}
  .special-chip{font-size:clamp(7px,1.9vw,10px);padding:1px 0;top:1px;left:1px;right:1px}
@@ -240,7 +240,7 @@ details{margin:13px 4px;color:#bdada9;font-size:13px;line-height:1.6}details p{m
 #art{transition:filter .15s ease}
 #voice{overflow-wrap:break-word}
 @media(prefers-reduced-motion:reduce){#art{transition:none}}
-@media(max-width:900px),(max-height:640px) and (max-width:1200px){
+@media(max-width:900px),(max-height:640px){
  #art[data-mood]:not([data-mood="neutral"]){object-position:50% 28%}
 }
 
@@ -291,8 +291,8 @@ details{margin:13px 4px;color:#bdada9;font-size:13px;line-height:1.6}details p{m
 aside[data-character=kai]{background:#22384a;border-color:#8aa9b46c}
 aside[data-character=kai] .character-shade{background:linear-gradient(0deg,#101c2ef2 0%,#172d40b8 22%,transparent 48%)}
 aside[data-character=kai] .avatar-dot{background:#a4d9eb;box-shadow:0 0 12px #8be7ffa0}
-@media(max-width:900px),(max-height:640px) and (max-width:1200px){.opponent-choice{grid-template-columns:minmax(30px,48px) minmax(0,1fr);gap:5px}.opponent-choice strong{font-size:12px}.opponent-choice small{font-size:10px}aside[data-character=kai] .character-shade{background:linear-gradient(90deg,transparent 15%,#172d40ce 28%,#172d40 47%)}}
-@media(orientation:landscape) and (max-height:640px) and (max-width:1200px){aside[data-character=kai] .character-shade{background:linear-gradient(0deg,#101c2ef2 0%,#172d40b8 32%,transparent 66%)}}
+@media(max-width:900px),(max-height:640px){.opponent-choice{grid-template-columns:minmax(30px,48px) minmax(0,1fr);gap:5px}.opponent-choice strong{font-size:12px}.opponent-choice small{font-size:10px}aside[data-character=kai] .character-shade{background:linear-gradient(90deg,transparent 15%,#172d40ce 28%,#172d40 47%)}}
+@media(orientation:landscape) and (max-height:640px){aside[data-character=kai] .character-shade{background:linear-gradient(0deg,#101c2ef2 0%,#172d40b8 32%,transparent 66%)}}
 
 /* 3-in Go-Stop: dual opponent seats, the existing shared playing surface. */
 .gostop-mode .opponent-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-width:0}
@@ -313,7 +313,7 @@ aside[data-character=kai] .avatar-dot{background:#a4d9eb;box-shadow:0 0 12px #8b
 .gostop-mode #rules{display:none}
 .gostop-mode #gostop-rules[hidden]{display:none}
 #mode-switch{background:#214d47;border-color:#81b4a9}
-@media(max-width:900px),(max-height:640px) and (max-width:1200px){
+@media(max-width:900px),(max-height:640px){
  .gostop-mode .opponent-row{gap:4px}
  .gostop-mode .opponent-row .score strong{font-size:12px}
  .gostop-mode .opponent-row .score .difficulty-label{display:none}
@@ -361,7 +361,7 @@ aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a
 #four-choice #four-field,#four-choice #four-hand{padding:5px;gap:4px}
 #four-choice #four-instructions{font-size:12px}
 #four-choice #four-deal-note{text-align:center;color:#ffe1a4;font-size:13px;margin:3px 0}
-@media(orientation:landscape) and (max-height:640px) and (max-width:1200px){.dealing-board .backrow{display:flex;height:12px}.dealing-board .backrow i{width:8px;height:12px}}
+@media(orientation:landscape) and (max-height:640px){.dealing-board .backrow{display:flex;height:12px}.dealing-board .backrow i{width:8px;height:12px}}
 #four-choice [hidden]{display:none!important}
 @media(max-height:480px){#four-choice{max-height:calc(100dvh - 12px)}#four-choice #four-deal-source{height:28px;width:19px}#four-choice #four-hand .card,#four-choice #four-field .card{width:25px}#four-choice p{margin:2px 0}#four-deal-seats .row{padding:1px}#four-deal-seats .card{width:10px}}
 .lead-draw{width:min(520px,calc(100vw - 16px));padding:16px 18px;text-align:center;background:linear-gradient(145deg,#382735,#211d27);border:1px solid #c69a78;border-radius:16px;box-shadow:0 18px 65px #090609c0}
@@ -375,30 +375,42 @@ aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a
 @keyframes lead-flip{from{opacity:0;transform:rotateY(80deg) translateY(8px)}to{opacity:1;transform:none}}
 @keyframes lead-glow{50%{box-shadow:0 0 18px #ffce86aa}}
 @media(prefers-reduced-motion:reduce){.lead-draw-seat,.lead-draw-seat.lead{animation:none}}
-/* Desktop single-player: fit the whole match in the viewport. The table fills the height
-   left under the header, cards scale with the viewport height as well as width, and the
-   rules move to the header button. Compact/mobile layouts and the online page are unchanged. */
-@media (min-width:901px) and (min-height:641px), (min-width:1201px){
- body:not(.online-page){--card-size:clamp(34px,min(4.4vw,calc((100dvh - 540px) / 3)),66px)}
- body:not(.online-page).four-mode{--card-size:clamp(34px,min(4.4vw,calc((100dvh - 580px) / 3)),66px)}
- body:not(.online-page)>main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
- body:not(.online-page)>main>header{flex:none}
- body:not(.online-page)>main>article{flex:1 0 auto;min-height:0}
- body:not(.online-page) aside{min-height:0}
- body:not(.online-page) .play-area{min-height:0}
- body:not(.online-page) .hand{min-height:calc(var(--card-size) * 1.5 + 16px)}
- body:not(.online-page) .field{min-height:calc(var(--card-size) * 1.5 + 24px)}
+/* V31: viewport-bounded desktop match layout for both modes. */
+@media (min-width:901px) and (min-height:641px){
+ body:not(.online-page)>main, .online-page.in-match .online-shell{
+  height:100vh;height:100dvh;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);
+  gap:4px;padding:clamp(6px,1.3dvh,14px) clamp(12px,2vw,24px)
+ }
+ body:not(.online-page)>main>header,.online-page.in-match header{padding-bottom:clamp(4px,1dvh,10px);margin:0}
+ body:not(.online-page)>main>article,.online-page.in-match #match article{min-height:0;height:100%;grid-template-rows:minmax(0,1fr)}
+ body:not(.online-page) aside,.online-page.in-match aside{min-height:0}
  body:not(.online-page) #rules,body:not(.online-page) #gostop-rules{display:none}
  body:not(.online-page) #rules-open{display:inline-block;min-width:34px}
+ .table{--card-size:clamp(34px,min(4.4vw,calc(16dvh - 36px)),80px);display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  min-height:0;height:100%;gap:clamp(4px,1dvh,10px);padding:clamp(7px,1.4dvh,19px) clamp(10px,1.8vw,28px)}
+ .table .seat{min-height:0;gap:clamp(3px,.65dvh,8px)}
+ .table .score{min-height:0}
+ .table .backrow{height:clamp(16px,3.5dvh,34px)}
+ .table .backrow i{width:clamp(12px,2.5dvh,25px)}
+ .table .piles{min-height:0;padding:clamp(3px,.7dvh,7px)}
+ .table .pile-cards{height:clamp(22px,4.5dvh,46px)}
+ .table .pile .card{width:clamp(14px,3dvh,31px);margin-right:calc(clamp(14px,3dvh,31px) * -.48)}
+ .table .play-area{min-height:0;display:flex;flex-direction:column;gap:2px;padding:clamp(25px,4.6dvh,46px) 0 3px}
+ .table .deck-wrap{top:4px;gap:5px}.table .deck{width:clamp(14px,2.7dvh,28px);height:clamp(21px,4dvh,42px)}
+ .table .field{height:auto;flex:1 1 0;min-height:0;min-width:0;padding:4px 3px;gap:6px;align-content:center}
+ .table .hand{height:clamp(58px,15.5dvh,154px);min-height:0;padding:5px 2px 6px;align-items:center;align-content:center;gap:6px}
+ .table .field .card,.table .hand .card{width:var(--fit-card,var(--card-size));max-width:100%}
+ .table #status{min-height:18px;padding:2px;font-size:clamp(12px,1.8dvh,15px)}
+ .table .discard-note{min-height:0;line-height:1.2;font-size:11px}
+ .table .play-area>:not(.field):not(.deck-wrap){flex-shrink:0}
+ .table #buttons button,.table #buttons #again{font-size:clamp(12px,1.9dvh,18px);min-width:80px;padding:4px 15px}
+ body.four-mode .opponent-row #four-summary{padding:1px 6px}
 }
-/* Short desktop windows (laptops, 125% scaling): trim chrome around the table. */
-@media (min-width:901px) and (min-height:641px) and (max-height:820px), (min-width:1201px) and (max-height:820px){
- body:not(.online-page)>main{padding-block:8px}body:not(.online-page)>main>header{padding-bottom:8px}
- body:not(.online-page) .table{gap:6px;padding-block:10px}body:not(.online-page) .seat{gap:5px}
- body:not(.online-page) .piles{min-height:0;padding:4px 7px}body:not(.online-page) .pile-cards{height:32px}body:not(.online-page) .pile .card{width:22px;margin-right:-11px}
- body:not(.online-page) .play-area{padding-top:30px}body:not(.online-page) .deck-wrap{top:6px}
- body:not(.online-page) #buttons button,body:not(.online-page) #buttons #again{font-size:15px;min-width:84px;padding:5px 16px}body:not(.online-page) #status{min-height:24px;padding:3px}
- body:not(.online-page).four-mode .opponent-row #four-summary{padding:1px 6px}
+@media (min-width:901px) and (min-height:641px) and (max-height:760px){
+ .table .score strong{font-size:14px}.table .score b,.table .score .wallet b{font-size:17px}
+ .table .score .wallet{padding:2px 6px}.table .pile>span{font-size:10px;margin-bottom:2px}
+ .table .pile{padding:1px 3px}.table .hand{height:clamp(54px,14dvh,110px)}
+ .table .discard-note{display:none}.table .play-area{grid-template-rows:minmax(0,1fr) auto auto}
 }
 /* 3/4-player AI setup: personality + difficulty (+ join) per AI, and a reorderable seat list. */
 .ai-setup details,.ai-setup>span{display:flex;flex-direction:column;gap:5px;min-width:0}

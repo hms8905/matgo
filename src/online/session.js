@@ -55,7 +55,9 @@ export function tally(v){
 export function applyGuestBatch(model,match,room,commands){
  const base=match.rev,ending=match.s?.phase==='end'&&!match.join,drawId=match.leadSelection?.drawId
  const parse=c=>{try{return JSON.parse(c.action)}catch{return null}}
- const batch=Object.entries(commands||{}).filter(([,c])=>c?.rev===base||(drawId!=null&&c?.rev<base&&parse(c)?.type==='lead-pick'))
+ const batch=Object.entries(commands||{}).filter(([,c])=>c?.rev===base||c?.rev<base&&(parse(c)?.type==='leave'||drawId!=null&&parse(c)?.type==='lead-pick'))
+ // A departure applies before ready requests, even if a turn was published meanwhile.
+ batch.sort(([,a],[,b])=>Number(parse(b)?.type==='leave')-Number(parse(a)?.type==='leave'))
  let applied=false,round=match.s
  for(const [uid,c] of batch){
   const k=seatOf(room,uid),a=parse(c)
@@ -63,7 +65,7 @@ export function applyGuestBatch(model,match,room,commands){
   if(k===null||!a||(k===0&&!(c.local===true&&a.type==='lead-pick'))||match.players?.[k]?.ai||pendingAt(room,k)||guestAt(room,k)?.leaving)continue
   try{
    const sameDraw=drawId!=null&&a.type==='lead-pick'&&a.drawId===drawId&&match.leadSelection?.drawId===drawId
-   if(c.rev!==base&&!sameDraw)continue
+   if(c.rev!==base&&!sameDraw&&a.type!=='leave')continue
    if(applied&&!sameDraw&&(!ending||a.type!=='ready'||match.s!==round||match.join))continue
    if(model.apply(match,k,a)){
     applied=true

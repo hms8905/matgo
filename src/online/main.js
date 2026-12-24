@@ -89,7 +89,7 @@ function render(v=presented||view,locked=false){
  const i=v.seat,me=v.me??v.seat,n=v.handCounts.length,who=k=>k===i&&!v.spectator?'나':names()[k]||'상대',own=!v.spectator&&v.actor===i&&Date.now()>actionPending,can=own&&connected&&!locked
  const T=v.table,sitInfo=T&&T.sitter!=null?' · '+(T.sitter===me?'나':T.names[T.sitter])+' '+(T.forced?'광팔기'+(T.price?' '+T.price+'P씩':''):'포기'):''
  show('match');$('match-round').textContent=v.round+'판 · '+(T?'온라인 4인 고스톱':n===3?'온라인 고스톱':'온라인 친선')+sitInfo;$('match-code').textContent='방 '+roomCode
- board.render(v,{names:names(),locked:!can,onReport:report})
+ board.render(v,{names:names(),difficulty:v.players?v.players.map(p=>p.ai&&p.level!=null?p.level:null):null,locked:!can,onReport:report})
  if(v.spectator)$('hand').innerHTML='<span class="spectator-hand">이번 판은 관전 중입니다</span>'
  $('buttons').replaceChildren()
  // Status text follows the real turn; 'own' only gates input while a command is in flight.
@@ -181,11 +181,16 @@ async function send(a){
  try{await api.write('commands/'+roomCode+'/'+api.uid,{rev:view.rev,action:JSON.stringify(a)})}catch(err){msg('행동 전송 실패: '+err.message);actionPending=0;render()}
 }
 const full=r=>slotsOf(r).every(k=>r[k])
-function tablePlayers(){
- // Empty slots take the next unused AI name, keeping the seat order of the slots.
+// Empty slots take the next unused AI (유나, 카이, 미라) in seat order, each at the level the
+// host picked for that AI in the waiting room (stored in the host's browser).
+const aiIds=['yuna','kai','mira'],levelNames=['하수','중수','고수'],levelKey='moonlit-online-ai-levels-v26'
+let aiLevels={};try{const raw=JSON.parse(localStorage.getItem(levelKey)||'{}');for(const id of aiIds)if([0,1,2].includes(raw[id]))aiLevels[id]=raw[id]}catch{}
+const aiLevel=id=>aiLevels[id]??1
+function tableSeats(){
  let ai=0
- return [{name:room.name},...slotsOf(room).map(k=>room[k]?{name:room[k].name}:{name:aiNames[ai++]+' (AI)',ai:true})]
+ return [{name:room.name},...slotsOf(room).map(k=>{if(room[k])return {name:room[k].name};const id=aiIds[ai],name=aiNames[ai++];return {name:name+' (AI)',ai:true,aiId:id}})]
 }
+function tablePlayers(){return tableSeats().map(p=>p.ai?{name:p.name,ai:true,level:aiLevel(p.aiId)}:{name:p.name})}
 async function startHost(){
  if(match||busy||seat!==0||room?.status!=='waiting'||!connected)return
  if(size===2?!room.guest:!(full(room)||fillRequested))return
@@ -204,8 +209,13 @@ function waiting(){
  $('waiting-message').textContent=auto?'다른 플레이어가 접속하면 자동으로 시작돼요.':n>2?'방 코드를 친구에게 전달해 주세요. 빈자리는 AI로 채워서 바로 시작할 수도 있어요.':'방 코드를 친구에게 전달해 주세요.'
  const list=$('waiting-players');list.replaceChildren()
  if(n>2&&room){
-  const seats=[room.name,...slotsOf(room).map(k=>room[k]?.name||null)]
-  seats.forEach((name,i)=>{const li=document.createElement('li');li.textContent=(i===0?'방장 · ':'')+(name||'빈자리 · AI 대기');li.className=name?'filled':'empty';list.append(li)})
+  tableSeats().forEach((p,i)=>{
+   const li=document.createElement('li'),label=document.createElement('span');li.className=p.ai?'empty':'filled'
+   label.textContent=(i===0?'방장 · ':'')+(p.ai?'빈자리 · '+p.name:p.name);li.append(label)
+   // Only the host decides how strong the AI filling an empty seat plays.
+   if(p.ai&&seat===0){const sel=document.createElement('select');sel.setAttribute('aria-label',p.name+' 실력');levelNames.forEach((t,k)=>sel.add(new Option('실력 · '+t,String(k))));sel.value=String(aiLevel(p.aiId));sel.onchange=()=>{aiLevels[p.aiId]=Number(sel.value);try{localStorage.setItem(levelKey,JSON.stringify(aiLevels))}catch{}};li.append(sel)}
+   list.append(li)
+  })
  }
  list.hidden=n===2
  const fill=$('fill-start');fill.hidden=!(seat===0&&n>2);fill.disabled=busy||fillRequested||!connected

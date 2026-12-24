@@ -49,3 +49,5 @@
 .four-join-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .four-join-actions p{flex-basis:100%;margin:0}
 .four-join-actions button{min-width:110px}
+.waiting-players li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.waiting-players select{max-width:46%}

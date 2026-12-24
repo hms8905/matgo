@@ -71,3 +71,22 @@ assert(aiMoves>0&&humanMoves>0&&leaves>0)
  if(m.s.phase!=='end'){assert(model.apply(m,2,{type:'leave'},0));assert.notEqual(m.s.phase,'end');assert(m.players[2].ai);assert(!model.apply(m,2,{type:'leave'},0))}
 }
 console.log(rounds,'online 고스톱 rounds (3 seats, mixed human/AI):',{aiMoves,humanMoves,leaves,matches},'— turn guards, AI delay, leave→AI, auto-ready, 300P conservation and per-seat privacy passed')
+// Per-AI difficulty: every engine decision of an AI player uses that player's own level;
+// a player who left (no level of its own) uses the table rule.
+{
+ const calls=[],spy={...e}
+ for(const k of ['ai','aiGo','aiGukjin'])spy[k]=(...a)=>{calls.push([k,a.at(-1)]);return e[k](...a)}
+ spy.aiPick=(s,a,c,level)=>{calls.push(['aiPick',level]);return e.aiPick(s,a,c,level)}
+ const m4=require('../src/online/model.js')(spy)
+ const m=m4.create({...e.defaults,difficulty:1},0,[{name:'A'},{name:'B',ai:true,level:0},{name:'C',ai:true,level:2}])
+ const want={1:0,2:2}
+ for(let k=0;m.s.phase!=='end';k++){
+  assert(k<400);const i=m4.actor(m.s)
+  if(m.players[i].ai){calls.length=0;assert(m4.aiStep(m,m.aiAt));for(const [,lv] of calls)assert.equal(lv,want[i],'AI '+i+' plays at its own level')}
+  else assert(m4.apply(m,i,humanAction(m.s,i),m.aiAt))
+ }
+ const v=m4.snapshot(m,0);assert.deepEqual(v.players.map(p=>p.level),[null,0,2])
+ const left=m4.create({...e.defaults,difficulty:2},0,[{name:'A'},{name:'B'},{name:'C',ai:true,level:0}])
+ if(left.s.phase!=='end'){assert(m4.apply(left,1,{type:'leave'},0));assert.deepEqual(m4.snapshot(left,0).players.map(p=>p.level),[null,2,0])}
+ console.log('Per-AI levels: each AI decides at its own level; a player who left uses the table level')
+}

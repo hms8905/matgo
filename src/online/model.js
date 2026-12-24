@@ -18,13 +18,15 @@ function onlineModel(e){
  const idOf=(m,k)=>m.s?.seats?m.s.seats[k]:k
  const seatOf=(m,id)=>m.s?.seats?m.s.seats.indexOf(id):id
  const isAi=(m,id)=>!!m.players?.[id]?.ai
+ // An AI player's own difficulty, else the table rule (players who left fall back to it).
+ const levelOf=(m,id)=>m.players?.[id]?.level??(m.rules||m.s?.rules)?.difficulty??1
  const nameOf=(m,i)=>m.players?.[i]?.name||'플레이어 '+(i+1)
  // 낮장밤일 decides the first round (and the first round after a 0P reset) on the host clock.
  const firstLead=(rules,now,n)=>rules.leadMode===3?drawLead(e.cards,n,{date:new Date(now)}):null
  function create(rules,now=Date.now(),players=null,opt={}){
   const o=e.options(rules),probe=e.deal(o,0),seats=probe.hand.length
   const n=players&&(players.length===seats||(players.length===4&&seats===3))?players.length:seats
-  const list=players&&players.length===n?players.map(p=>({name:String(p.name||'').slice(0,20)||'플레이어',ai:!!p.ai})):null
+  const list=players&&players.length===n?players.map(p=>({name:String(p.name||'').slice(0,20)||'플레이어',ai:!!p.ai,...([0,1,2].includes(p.level)?{level:p.level}:{})})):null
   const lead=firstLead(o,now,n),starter=lead?lead.starter:Math.floor(Math.random()*n)
   const m={lead,rev:0,round:1,balance:Array(n).fill(100),count:Array(n+1).fill(0),rows:[],ready:Array(n).fill(false),bonusCount:0,settled:false,deadline:now+30000,carry:0}
   if(list)m.players=list
@@ -152,7 +154,7 @@ function onlineModel(e){
  function joinView(m,id){
   const pre=m.join.pre
   return {phase:'join',four:true,me:id,rev:m.rev,round:m.round,deadline:m.deadline,ready:m.ready,lead:m.lead||null,
-   players:m.players.map(p=>({name:p.name,ai:!!p.ai})),table:{me:id,names:m.players.map(p=>p.name),balance:m.balance,count:m.count,rows:m.rows||[],spectated:m.spectated},
+   players:m.players.map((p,i)=>({name:p.name,ai:!!p.ai,level:p.ai?levelOf(m,i):null})),table:{me:id,names:m.players.map(p=>p.name),balance:m.balance,count:m.count,rows:m.rows||[],spectated:m.spectated},
    join:{order:pre.order,dealer:pre.starter,asking:asking(m),choices:m.join.choices,must:m.voluntary,hand:copy(pre.hands[id]),fieldTop:copy(pre.field[0]),fieldCount:pre.field.length,sale:m.sale},carry:m.carry,motion:null}
  }
  function snapshot(m,id){
@@ -161,7 +163,7 @@ function onlineModel(e){
   const view={...contract.board(s,spectator?0:k),rev:m.rev,round:m.round,count:m.count,rows:m.rows||[],ready:m.ready,settled:m.settled,deadline:m.deadline,result:result(m,id),winner:s.phase==='end'?(s.winner??null):null,matchOver:m.balance.includes(0),lead:m.lead||null,motion:viewMotion(m,spectator?-1:k)}
   view.balance=s.seats?s.seats.map(i=>m.balance[i]):m.balance
   if(spectator){view.hand=[];view.actions=[];view.spectator=true}
-  if(m.players){view.size=people(m);view.players=(s.seats||m.players.map((_,i)=>i)).map(i=>({name:m.players[i].name,ai:!!m.players[i].ai}))}
+  if(m.players){view.size=people(m);view.players=(s.seats||m.players.map((_,i)=>i)).map(i=>({name:m.players[i].name,ai:!!m.players[i].ai,level:m.players[i].ai?levelOf(m,i):null}))}
   if(m.four){view.me=id;view.table={me:id,names:m.players.map(p=>p.name),balance:m.balance,count:m.count,rows:m.rows||[],spectated:m.spectated,...m.table}}
   return view
  }
@@ -230,7 +232,7 @@ function onlineModel(e){
  }
  // smart: an AI player at the table's difficulty; otherwise a timed-out human (safe defaults).
  function autoAction(m,seat,smart){
-  const s=m.s,level=smart?(s.rules.difficulty??1):1,others=Array.from({length:seatsOf(m)},(_,k)=>k).filter(k=>k!==seat)
+  const s=m.s,level=smart?levelOf(m,idOf(m,seat)):1,others=Array.from({length:seatsOf(m)},(_,k)=>k).filter(k=>k!==seat)
   if(s.phase==='play'){const x=e.ai(s,level);return x?.type?x:{type:'card',id:x?.id}}
   if(s.phase==='pick')return {type:'pick',id:(smart?e.aiPick(s,undefined,undefined,level):e.aiPick(s))?.id}
   if(s.phase==='total')return {type:'total-stop'}
@@ -238,7 +240,7 @@ function onlineModel(e){
   if(s.phase==='go')return {type:smart?e.aiGo(s,Math.min(...others.map(k=>m.balance[idOf(m,k)])),level):'stop'}
   return null
  }
- const joinChoice=(m,id)=>makeTable(e).aiJoin(m.join.pre.hands[id],m.rules.difficulty??1)?{type:'join'}:{type:'sit'}
+ const joinChoice=(m,id)=>makeTable(e).aiJoin(m.join.pre.hands[id],isAi(m,id)?levelOf(m,id):1)?{type:'join'}:{type:'sit'}
  function timeout(m,now=Date.now()){
   if(m.deadline>now)return false
   if(m.join){const id=asking(m);return id!=null&&apply(m,id,joinChoice(m,id),now)}

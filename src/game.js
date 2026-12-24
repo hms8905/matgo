@@ -3,7 +3,7 @@ async function game(){
  const mode=new URLSearchParams(location.search).get('mode'),four=mode==='four',three=four||mode==='gostop',playerCount=three?3:2
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
  $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=20':'?mode=gostop&v=20';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=20':'?mode=four&v=20'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V22 · 4인':'달빛고스톱 V22';$('online-link').hidden=true}
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V24 · 4인':'달빛고스톱 V24';$('online-link').hidden=true}
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)
  const {deal,act,ai,aiGo,aiGukjin,score,cards,defaults,options,special,specialForCard,remaining}=e
@@ -19,11 +19,12 @@ async function game(){
  function savedPersonality(id){let p;try{p=localStorage.getItem(profileKey(id))}catch{}return characterProfile(id,p)}
  let personality=savedPersonality(characterId),character=createCharacter(personality,Math.random,characterId)
  let portraitCache=new Map(),currentMood='',portraitRevision=0,neutralPortrait=''
- const title=three?['나','유나','카이']:['나',characterCatalog[characterId].short],allNames=four?['나','유나','카이','미라']:three?title.slice():title,allIds=four?['','yuna','kai','mira']:['','yuna','kai'];let seats=[0,1,2],roundInfo=null,starting=false;const spectator=()=>four&&!seats.includes(0)
+ const title=three?['나','유나','카이']:['나',characterCatalog[characterId].short],allNames=three?['나','유나','카이','미라']:title,allIds=three?['','yuna','kai','mira']:['','yuna','kai'];let seats=[0,1,2],roundInfo=null,starting=false;const spectator=()=>four&&!seats.includes(0)
  const aiIds=['','yuna','kai'],aiCharacters=three?allIds.map(id=>id?createCharacter(savedPersonality(id),Math.random,id):null):[];const table4=four?fourTable(e):null
  // Seating ring (clockwise from me) for 3/4-player modes; ledger keeps identity indexes.
- const seatKey=four?'moonlit-four-seats-v22':'moonlit-gostop-seats-v22'
- let ring=allIds.map((_,i)=>i);if(three)try{ring=normalizeSeatOrder(JSON.parse(localStorage.getItem(seatKey)||'null'),allIds.length)}catch{}
+ // 3-player single seats me plus two of the three AIs; the ring also says who sits in.
+ const seatKey=four?'moonlit-four-seats-v22':'moonlit-gostop-seats-v24',seatCount=four?4:playerCount,seatPool=allIds.map((_,i)=>i)
+ let ring=seatPool.slice(0,seatCount);if(three)try{ring=normalizeSeatOrder(JSON.parse(localStorage.getItem(seatKey)??(four?null:localStorage.getItem('moonlit-gostop-seats-v22'))??'null'),seatCount,seatPool)}catch{}
  function applySeats(next){seats=next.slice();title.splice(0,seats.length,...seats.map(i=>allNames[i]));aiIds.splice(0,seats.length,...seats.map(i=>allIds[i]))}
  if(three&&!four)applySeats(ring)
  const caches=new Map();let shownSeat=1
@@ -31,7 +32,7 @@ async function game(){
   const c=characterCatalog[characterId];if(!three)title[1]=c.short
   portraitRevision++;currentMood='';portraitCache=caches.get(characterId)||new Map();neutralPortrait=c.art.neutral
   portrait.src=neutralPortrait;portrait.alt=c.name;portrait.dataset.mood='neutral'
-  $('character-name').textContent=c.name;$('game-subtitle').textContent=four?'유나 · 카이 · 미라와 4인 고스톱':three?'유나 · 카이와 3인 고스톱':c.short+'와 함께하는 화투 한 판'
+  $('character-name').textContent=c.name;$('game-subtitle').textContent=four?'유나 · 카이 · 미라와 4인 고스톱':three?ring.slice(1).map(i=>allNames[i]).join(' · ')+'와 3인 고스톱':c.short+'와 함께하는 화투 한 판'
   $('art').closest('aside').dataset.character=characterId
   if(!caches.has(characterId)){for(const [key,path] of Object.entries(c.art)){const img=new Image();img.src=path;portraitCache.set(key,img)}caches.set(characterId,portraitCache)}
  }
@@ -56,6 +57,11 @@ async function game(){
   rules=options(saved?JSON.parse(saved):three?defaults:{...old,piBak:true,gwangBak:true,animalBak:true,goBak:true,jjok:true,ttadak:true,sweep:true})
   if(!saved)localStorage.setItem(ruleKey,JSON.stringify(rules))
  }catch{}
+ // Per-AI difficulty for 3/4-player single (defaults to the old shared difficulty).
+ const levelKey=four?'moonlit-four-levels-v24':'moonlit-gostop-levels-v24'
+ let aiLevels={};if(three)try{const raw=JSON.parse(localStorage.getItem(levelKey)||'{}');for(const id of allIds.slice(1))if([0,1,2].includes(raw[id]))aiLevels[id]=raw[id]}catch{}
+ const levelOfId=id=>aiLevels[id]??rules.difficulty
+ const levelOfSeat=k=>three&&aiIds[k]?levelOfId(aiIds[k]):rules.difficulty
  const describe=c=>c.m?c.m+'월 '+c.k:'조커 '+rules.jokerPip+'피'
  const points=a=>score(a,rules)
  let s,timer,labels=false,drawDelay=620,decisionBusy=false,dealing=false
@@ -64,14 +70,14 @@ async function game(){
  try{storage=window.localStorage}catch{}
  const opponentLedgers=new Map()
  function getLedger(id){if(!opponentLedgers.has(id))opponentLedgers.set(id,createLedger(storage,characterCatalog[id].short,id));return opponentLedgers.get(id)}
- let ledger=three?createGostopLedger(storage,allNames):getLedger(characterId)
+ let ledger=four?createGostopLedger(storage,allNames):three?createGostopLedger(storage,allNames,{key:'moonlit-gostop-ledger-v24',legacy:{key:'moonlit-gostop-ledger-v18',size:3}}):getLedger(characterId)
  const balances=()=>three?seats.map(i=>ledger.data.balance[i]):[ledger.data.mine,200-ledger.data.mine]
  const tally=()=>{const [w,l,d]=ledger.data.count;return w+'승 '+l+'패 '+d+'무'+(four?' · 관전 '+(ledger.data.spectated||0):'')}
  const showPointReport=pointReport()
  function report(row){
   if(decisionBusy||starting||dealing)return
   clearTimeout(timer)
-  if(three){gostopPointReport({row,data:ledger.data,names:allNames,saved:ledger.saved,next:s.phase==='end'?start:null,reset:()=>{ledger.reset();render();report()}});return}
+  if(three){gostopPointReport({row,data:ledger.data,names:allNames,seats:seatCount,saved:ledger.saved,next:s.phase==='end'?start:null,reset:()=>{ledger.reset();render();report()}});return}
   showPointReport({row,mine:ledger.data.mine,count:ledger.data.count,rows:ledger.data.rows,other:title[1],saved:ledger.saved,next:s.phase==='end'?start:null,nextLabel:ledger.over()?'100P로 다시 대결':'다음 판',reset:()=>{ledger.reset();render();report()}})
  }
  $('record').onclick=()=>report()
@@ -83,7 +89,7 @@ async function game(){
   if(starting||!s)return
   const view=contract.board(s,0);if(spectator()){view.hand=[];view.actions=[]}
   if(four){$('four-summary').hidden=false;$('four-summary').textContent=roundInfo?allNames[roundInfo.sitter]+' · '+(roundInfo.forced?'광팔기 '+roundInfo.sellCards.length+'장 · '+roundInfo.price+'P씩':'자진 포기')+' · '+ledger.data.balance[roundInfo.sitter]+'P'+(spectator()?' · 관전 중':''):'4인 대기';if(spectator()&&!dealing&&s.phase!=='end'){const skip=document.createElement('button');skip.type='button';skip.id='skip-spectator';skip.textContent='이번 판 스킵';skip.onclick=skipSpectator;$('four-summary').append(' ',skip)}}
-  const {mine,pick,actions}=board.render({...view,balance:balances()},{names:title,difficulty:rules.difficulty,locked:decisionBusy||dealing||spectator(),onReport:()=>report()})
+  const {mine,pick,actions}=board.render({...view,balance:balances()},{names:title,difficulty:three?title.map((_,k)=>aiIds[k]?levelOfId(aiIds[k]):null):rules.difficulty,locked:decisionBusy||dealing||spectator(),onReport:()=>report()})
   if(spectator())$('hand').innerHTML='<span class="spectator-hand">'+title[0]+' 손패 '+s.hand[0].length+'장 · 관전 중</span>';
   const last=s.log.at(-1)||'',ruleEvent=s.events.at(-1)||''
   $('log').textContent=ruleEvent|| (last.includes('획득')?last.split(' · ').at(-1):'')
@@ -121,11 +127,12 @@ async function game(){
   if(s.phase==='draw'||s.phase==='total'||s.turn||spectator())timer=setTimeout(()=>{
    if($('box').open||$('settings').open||$('special-choice').open){render();return}
    if(s.phase==='total'){move('total-stop');return}
-   if(s.phase==='pick'){move(e.aiPick(s));return}
+   const lv=levelOfSeat(s.phase==='total'?s.totalOwner:s.turn)
+   if(s.phase==='pick'){move(e.aiPick(s,undefined,undefined,lv));return}
    if(s.phase==='gukjin'){
-    move(aiGukjin(s));return
+    move(aiGukjin(s,lv));return
    }
-   move(s.phase==='play'?ai(s):s.phase==='draw'?null:aiGo(s,three?Math.min(...balances().filter((_,i)=>i!==s.turn)):ledger.data.mine))
+   move(s.phase==='play'?ai(s,lv):s.phase==='draw'?null:aiGo(s,three?Math.min(...balances().filter((_,i)=>i!==s.turn)):ledger.data.mine,lv))
   },s.phase==='draw'?drawDelay:1000)
  }
  const sounds=createGameSound(),{sound,specialSound,unlockAudio}=sounds
@@ -240,7 +247,7 @@ async function game(){
   if(!spectator()||starting||dealing||s.phase==='end')return
   decisionBusy=false;decision.cancel();clearTimeout(timer);flights.cancel();dealer.cancel();fourDealer?.cancel();clearEffect();picker.cancel()
   let row
-  table4.fastForward(s,action=>{coreAct(s,action);const entry=settle();if(entry)row=entry},balances)
+  table4.fastForward(s,action=>{coreAct(s,action);const entry=settle();if(entry)row=entry},balances,levelOfSeat)
   if(s.phase==='end'){express(s.winner==null?'draw':'win',s.winner??1);render();if(row)report(row)}
   else render()
  }
@@ -269,7 +276,10 @@ async function game(){
   decisionBusy=false;decision.cancel();ledger.restart()
   clearTimeout(timer);flights.cancel();dealer.cancel();fourDealer?.cancel();clearEffect();picker.cancel()
   const count=four?4:playerCount
-  let starter=rules.leadMode===2?Math.floor(Math.random()*count):rules.leadMode===1?(ledger.data.starter===null?Math.floor(Math.random()*count):ringNext(ring,ledger.data.starter)):(ledger.data.leader??Math.floor(Math.random()*count))
+  // Random and stored leaders are identities; only players seated this round can lead.
+  const anyone=()=>ring[Math.floor(Math.random()*ring.length)]
+  let starter=rules.leadMode===2?anyone():rules.leadMode===1?(ledger.data.starter===null?anyone():ringNext(ring,ledger.data.starter)):(ledger.data.leader??anyone())
+  if(!ring.includes(starter))starter=anyone()
   if(rules.leadMode===3&&ledger.data.leader==null){
    // Show the draw in seating order; map the winning position back to its identity.
    const lead=leadDraw(cards,count);starter=ring[lead.starter]
@@ -279,7 +289,7 @@ async function game(){
    starting=true;const pre=table4.prepare(rules,starter,ring);await previewFourDeal(pre);let sitter=pre.order[3],forced=true
    for(const id of pre.order.slice(1,3)){
     if(ledger.data.voluntary===id)continue
-    const join=id===0?await chooseParticipation(pre):table4.aiJoin(pre.hands[id],rules.difficulty)
+    const join=id===0?await chooseParticipation(pre):table4.aiJoin(pre.hands[id],levelOfId(allIds[id]))
     if(!join){sitter=id;forced=false;break}
    }
    if($('four-choice').open)$('four-choice').close();const round=table4.settle(pre,sitter,forced,saleOptions)
@@ -328,12 +338,23 @@ async function game(){
  }
  if(four){const extra=document.createElement('fieldset');extra.innerHTML='<legend>광팔기</legend><label class="setting-select">광 1장당 각 지급<select id="bright-price"><option value="1">1P</option><option value="2">2P</option><option value="3">3P</option></select></label><label class="rule"><span>쌍피도 판매<small>1장당 각각 1P</small></span><input id="sell-double" type="checkbox"></label>'; $('shared-rule-fields').before(extra)}
  if(three){
-  $('character-legend').textContent='고스톱 AI 상대';$('character-note').textContent=''+(four?'세 AI 중 두 명 또는 세 AI가 플레이합니다.':'두 AI와 함께 플레이합니다.')+' 고스톱의 포인트 및 전적은 맞고와 별도로 저장됩니다.';$('single-personality').hidden=true;choices.classList.add('three-choices')
-  for(const id of allIds.slice(1)){const c=characterCatalog[id],label=document.createElement('label');label.className='opponent-choice';const img=document.createElement('img');img.src=c.art.neutral;img.alt='';const details=document.createElement('span'),name=document.createElement('strong'),select=document.createElement('select');name.textContent=c.name;select.id='profile-'+id;select.setAttribute('aria-label',c.name+' 성격');for(const key of c.profiles)select.add(new Option(characterProfiles[key].label,key));details.append(name,select);label.append(img,details);choices.append(label)}
-  const order=document.createElement('label');order.className='setting-select seat-order';order.textContent='자리 순서 (내 다음 차례부터)'
-  const orderSelect=document.createElement('select');orderSelect.id='seat-order'
-  for(const r of seatOrders(allIds.length))orderSelect.add(new Option(r.map(i=>allNames[i]).join(' → '),r.slice(1).join(',')))
-  order.append(orderSelect);choices.after(order)
+  // Each AI: personality and difficulty (3-player: also whether it sits in). Seat order is a
+  // list with up/down buttons instead of a list of every permutation.
+  $('character-legend').textContent='고스톱 AI 상대';$('character-note').textContent=(four?'세 AI가 모두 참가합니다.':'참가할 AI 두 명을 고르세요.')+' 포인트는 캐릭터별로 유지되며 맞고와 별도로 저장됩니다.';$('single-personality').hidden=true;choices.classList.add('three-choices')
+  $('difficulty').closest('fieldset').hidden=true
+  const levelNames=['하수','중수','고수']
+  for(const id of allIds.slice(1)){
+   const c=characterCatalog[id],card=document.createElement('div');card.className='opponent-choice ai-setup';card.dataset.ai=id
+   const img=document.createElement('img');img.src=c.art.neutral;img.alt=''
+   const details=document.createElement('span'),name=document.createElement('strong'),select=document.createElement('select'),level=document.createElement('select')
+   name.textContent=c.name;select.id='profile-'+id;select.setAttribute('aria-label',c.name+' 성격');for(const key of c.profiles)select.add(new Option(characterProfiles[key].label,key))
+   level.id='level-'+id;level.setAttribute('aria-label',c.name+' 실력');levelNames.forEach((t,i)=>level.add(new Option('실력 · '+t,String(i))))
+   details.append(name,select,level)
+   if(!four){const join=document.createElement('label');join.className='ai-join';const box=document.createElement('input');box.type='checkbox';box.id='join-'+id;join.append(box,' 참가');name.append(join);box.onchange=()=>toggleJoin(allIds.indexOf(id),box)}
+   card.append(img,details);choices.append(card)
+  }
+  const order=document.createElement('div');order.className='seat-order';order.innerHTML='<p class="seat-order-title">자리 순서 · 내 다음 차례부터</p><ol id="seat-order-list"></ol><p id="seat-note" class="rule-note" role="status"></p>'
+  choices.after(order)
  }else for(const [id,c] of Object.entries(characterCatalog)){
   const label=document.createElement('label');label.className='opponent-choice'
   const radio=document.createElement('input');radio.type='radio';radio.name='opponent';radio.value=id
@@ -344,8 +365,27 @@ async function game(){
   radio.onchange=()=>{draftProfiles[draftId]=profileSelect.value;setDraft(id)}
  }
  profileSelect.onchange=()=>{draftProfiles[draftId]=profileSelect.value}
+ // Draft seating for the settings dialog: draftRing[0] is me, then AIs in turn order.
+ let draftRing=ring.slice()
+ function seatsValid(){return draftRing.length===seatCount}
+ function renderOrder(){
+  const list=$('seat-order-list');if(!list)return
+  list.replaceChildren()
+  draftRing.forEach((id,pos)=>{
+   const li=document.createElement('li'),label=document.createElement('span');label.textContent=pos?allNames[id]:'나 (고정)';li.append(label)
+   if(pos)for(const [text,step,aria] of [['▲',-1,'앞으로'],['▼',1,'뒤로']]){const b=document.createElement('button');b.type='button';b.textContent=text;b.setAttribute('aria-label',allNames[id]+' '+aria);b.disabled=step<0?pos===1:pos===draftRing.length-1;b.onclick=()=>{draftRing=moveSeat(draftRing,id,step);renderOrder()};li.append(b)}
+   list.append(li)
+  })
+  const ok=seatsValid();$('apply-rules').disabled=!ok
+  $('seat-note').textContent=ok?'▲▼로 차례 순서를 바꿉니다. 첫 번째 AI가 내 바로 다음 차례입니다.':'참가할 AI를 두 명 선택하세요. (현재 '+(draftRing.length-1)+'명)'
+ }
+ function toggleJoin(idx,box){
+  if(box.checked){if(draftRing.length>=seatCount){box.checked=false;$('seat-note').textContent='참가 AI는 두 명입니다. 다른 AI를 먼저 빼 주세요.';return}draftRing.push(idx)}
+  else draftRing=draftRing.filter(i=>i!==idx)
+  renderOrder()
+ }
 
- $('settings-open').onclick=()=>{if(decisionBusy||starting||dealing)return;fillSettings(rules);if(four){$('bright-price').value=String(saleOptions.brightPrice);$('sell-double').checked=saleOptions.sellDouble}if(three){for(const id of allIds.slice(1))$('profile-'+id).value=aiCharacters[allIds.indexOf(id)].profile;$('seat-order').value=ring.slice(1).join(',')}else{draftProfiles={[characterId]:personality};setDraft(characterId)};$('card-skin').value=cardSkin;clearTimeout(timer);settings.showModal()}
+ $('settings-open').onclick=()=>{if(decisionBusy||starting||dealing)return;fillSettings(rules);if(four){$('bright-price').value=String(saleOptions.brightPrice);$('sell-double').checked=saleOptions.sellDouble}if(three){for(const id of allIds.slice(1)){$('profile-'+id).value=aiCharacters[allIds.indexOf(id)].profile;$('level-'+id).value=String(levelOfId(id));if(!four)$('join-'+id).checked=ring.includes(allIds.indexOf(id))}draftRing=ring.slice();renderOrder()}else{draftProfiles={[characterId]:personality};setDraft(characterId)};$('card-skin').value=cardSkin;clearTimeout(timer);settings.showModal()}
  $('settings-close').onclick=()=>settings.close()
  $('gallery-open').onclick=()=>{
   settings.close()
@@ -359,7 +399,11 @@ async function game(){
   e.preventDefault()
   rules=options(readRuleSettings(form,defaults));if(four){saleOptions={brightPrice:Number($('bright-price').value),sellDouble:$('sell-double').checked};try{localStorage.setItem('moonlit-sale-v19',JSON.stringify(saleOptions))}catch{}}
   cardSkin=$('card-skin').value==='anime'?'anime':'classic'
-  if(three){ring=normalizeSeatOrder($('seat-order').value.split(','),allIds.length);try{localStorage.setItem(seatKey,JSON.stringify(ring))}catch{}
+  if(three){if(!seatsValid())return
+   ring=normalizeSeatOrder(draftRing,seatCount,seatPool);try{localStorage.setItem(seatKey,JSON.stringify(ring))}catch{}
+   for(const id of allIds.slice(1))aiLevels[id]=Number($('level-'+id).value)
+   try{localStorage.setItem(levelKey,JSON.stringify(aiLevels))}catch{}
+   if(!four)$('game-subtitle').textContent=ring.slice(1).map(i=>allNames[i]).join(' · ')+'와 3인 고스톱'
    for(const id of allIds.slice(1)){const n=allIds.indexOf(id),profile=characterProfile(id,$('profile-'+id).value);aiCharacters[n]=createCharacter(profile,Math.random,id);try{localStorage.setItem(profileKey(id),profile)}catch{}}try{localStorage.setItem(ruleKey,JSON.stringify(rules));localStorage.setItem('moonlit-card-skin-v13',cardSkin)}catch{};settings.close();start();return}
   const nextId=normalizeCharacter(draftId),nextProfile=characterProfile(nextId,profileSelect.value)
   if(nextId!==characterId){characterId=nextId;loadCharacter();ledger=getLedger(characterId)}

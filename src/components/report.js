@@ -51,12 +51,13 @@ function pointReport(){
 }
 
 // Three-person statement: show each actual payer and each seat's balance.
-function gostopPointReport({row=null,data,names,saved,next,reset}){
+// seats: players at the table (3-player single lists 4 balances but seats 3).
+function gostopPointReport({row=null,data,names,saved,next,reset,seats=names.length}){
  const panel=document.getElementById('history'),box=document.getElementById('box')
  panel.replaceChildren();panel.classList.add('statement')
  const add=(tag,text,cls='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;panel.append(el);return el}
  const signed=n=>(n>0?'+':'')+n+'P'
- add('h2',row?row.n+'판 · '+(row.winner===null?'무승부':names[row.winner]+' 승리'):names.length+'인 포인트 내역')
+ add('h2',row?row.n+'판 · '+(row.winner===null?'무승부':names[row.winner]+' 승리'):seats+'인 포인트 내역')
  if(row){add('div',signed(row.delta),'change outcome'+(row.winner===null?2:row.winner===0?0:1));add('p',row.line)}
  const balance=add('div','','settlement-balances '+(names.length===4?'four-balances':'three-balances'))
  for(const [i,name] of names.entries()){
@@ -68,7 +69,7 @@ function gostopPointReport({row=null,data,names,saved,next,reset}){
  const describe=p=>names[p.payer]+' → '+p.amount+'P'+(p.payer!==p.seat?' ('+names[p.seat]+' 몫)':'')+(p.factors?.length?' · '+p.factors.join('·'):'')+(p.amount<p.points?' · 잔액 한도':'')
  if(row?.details.length){const ul=add('ul','','payment-list');for(const p of row.details){const li=document.createElement('li');li.textContent=describe(p);ul.append(li)}}
  if(data.balance.includes(0)){const high=Math.max(...data.balance);add('h3',names.filter((_,i)=>data.balance[i]===high).join('·')+' 최종 승리 · '+high+'P')}
- add('p',data.count[0]+'승 '+data.count[1]+'패 '+data.count[2]+'무'+(names.length===4?' · 관전 '+(data.spectated||0):'')+' · 총 '+names.length*100+'P')
+ add('p',data.count[0]+'승 '+data.count[1]+'패 '+data.count[2]+'무'+(seats===4?' · 관전 '+(data.spectated||0):'')+' · 총 '+names.length*100+'P')
  if(!saved)add('p','현재 창에서만 기록됩니다.')
  if(next)add('button',data.balance.includes(0)?'각 100P로 다시 대결':'다음 판','continue').onclick=()=>{box.close();next()}
  add('h3','최근 결산 30건')

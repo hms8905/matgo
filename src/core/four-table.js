@@ -23,10 +23,12 @@ function fourTable(e,random=Math.random){
   const prepared={field:pre.field,initial:pre.initial,hand:seats.map(i=>pre.hands[i]),d:shuffle([...pre.d,...pre.hands[sitter]])}
   return {seats,sitter,forced,sellCards,prepared,starter:seats.indexOf(pre.starter),payers:seats.filter(i=>i!==pre.starter),price:sellCards.reduce((n,c)=>n+(c.k==='광'?(opt.brightPrice||1):1),0)}
  }
- function fastForward(s,step,balances=()=>[100,100,100]){
+ // levelOf(seat): that AI's difficulty (undefined falls back to the table rule).
+ function fastForward(s,step,balances=()=>[100,100,100],levelOf=()=>undefined){
   let steps=0
   while(s.phase!=='end'&&steps++<400){
-   const action=s.phase==='total'?'total-stop':s.phase==='pick'?e.aiPick(s):s.phase==='play'?e.ai(s):s.phase==='draw'?null:s.phase==='gukjin'?e.aiGukjin(s):e.aiGo(s,Math.min(...balances().filter((_,i)=>i!==s.turn)))
+   const lv=levelOf(s.phase==='total'?s.totalOwner:s.turn)
+   const action=s.phase==='total'?'total-stop':s.phase==='pick'?e.aiPick(s,undefined,undefined,lv):s.phase==='play'?e.ai(s,lv):s.phase==='draw'?null:s.phase==='gukjin'?e.aiGukjin(s,lv):e.aiGo(s,Math.min(...balances().filter((_,i)=>i!==s.turn)),lv)
    step(action)
   }
   return {ended:s.phase==='end',steps}

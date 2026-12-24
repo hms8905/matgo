@@ -1,9 +1,16 @@
 // Three-seat virtual point ledger. Every payer is capped independently.
-function createGostopLedger(storage,names=['나','유나','카이']){
- const size=names.length,total=size*100,ids=names.map((_,i)=>i),key=size===4?'moonlit-four-ledger-v19':'moonlit-gostop-ledger-v18',policy=(typeof pointPolicy==='function'?pointPolicy:require('./settlement.js'))()
+// opts.key overrides the storage key; opts.legacy names an older ledger with fewer
+// identities whose balances, record and history carry over (new identities start at 100P).
+// 3-player single uses 4 identities (나·유나·카이·미라) so any two AIs can sit in.
+function createGostopLedger(storage,names=['나','유나','카이'],opts={}){
+ const size=names.length,total=size*100,ids=names.map((_,i)=>i),key=opts.key||(size===4?'moonlit-four-ledger-v19':'moonlit-gostop-ledger-v18'),policy=(typeof pointPolicy==='function'?pointPolicy:require('./settlement.js'))()
  const fresh=()=>({balance:ids.map(()=>100),count:[0,0,0],spectated:0,sitter:null,voluntary:null,rows:[],carry:0,leader:null,starter:null})
  let data=fresh(),saved=true
  const processed=new WeakSet(),bonusProcessed=new WeakMap()
+ const valid=(d,n)=>Array.isArray(d?.balance)&&d.balance.length===n&&d.balance.every(v=>Number.isSafeInteger(v)&&v>=0)&&d.balance.reduce((a,b)=>a+b)===n*100&&Array.isArray(d.rows)&&Array.isArray(d.count)&&d.count.length===3&&d.count.every(v=>Number.isSafeInteger(v)&&v>=0)
+ try{
+  if(opts.legacy&&!storage.getItem(key)){const old=JSON.parse(storage.getItem(opts.legacy.key)||'null');if(valid(old,opts.legacy.size)){storage.setItem(key,JSON.stringify({...old,balance:[...old.balance,...Array(size-opts.legacy.size).fill(100)]}))}}
+ }catch{}
  try{const raw=storage.getItem(key);if(raw){const d=JSON.parse(raw);if(!Array.isArray(d.balance)||d.balance.length!==size||!d.balance.every(n=>Number.isSafeInteger(n)&&n>=0)||d.balance.reduce((a,b)=>a+b)!==total||!Array.isArray(d.rows)||!Array.isArray(d.count)||d.count.length!==3||!d.count.every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('invalid ledger');data={...fresh(),...d}}}catch{saved=false}
  function save(){try{storage.setItem(key,JSON.stringify(data));saved=true}catch{saved=false}}
  const over=()=>data.balance.includes(0)

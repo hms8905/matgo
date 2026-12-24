@@ -400,3 +400,16 @@ aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a
  body:not(.online-page) #buttons button,body:not(.online-page) #buttons #again{font-size:15px;min-width:84px;padding:5px 16px}body:not(.online-page) #status{min-height:24px;padding:3px}
  body:not(.online-page).four-mode .opponent-row #four-summary{padding:1px 6px}
 }
+/* 3/4-player AI setup: personality + difficulty (+ join) per AI, and a reorderable seat list. */
+.ai-setup details,.ai-setup>span{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ai-setup strong{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ai-join{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:#f3d6a0;cursor:pointer}
+.ai-join input{width:16px;height:16px;accent-color:#c65b62}
+.seat-order{margin-top:10px}
+.seat-order-title{margin:0 0 6px;font-size:14px;color:#f3e3cf}
+#seat-order-list{margin:0;padding:0 0 0 22px;display:grid;gap:5px}
+#seat-order-list li{display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #6d5162;border-radius:8px;background:#2a2130}
+#seat-order-list li span{flex:1}
+#seat-order-list button{min-width:34px;padding:3px 8px}
+#seat-order-list button:disabled{opacity:.35}
+#apply-rules:disabled{opacity:.5;cursor:not-allowed}

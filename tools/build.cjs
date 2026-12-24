@@ -1,7 +1,7 @@
 // Offline single HTML distribution; run: node tools/build.cjs output.html
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p),'utf8');
-const out=process.argv[2]||path.join(root,'moonlit-matgo-v13.html');
+const out=process.argv[2]||path.join(root,'moonlit-matgo-v14.html');
 let html=read('index.html');
 html=html.replace('<link rel="stylesheet" href="src/style.css">',()=>'<style>\n'+read('src/style.css')+'\n</style>');
 

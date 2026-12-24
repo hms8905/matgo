@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>달빛맞고 V13</title>
+<title>달빛맞고 V14</title>
 <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
 <main>
-<header><div class="brand"><span>☾</span><div><h1>달빛맞고 <span class="version">V13</span></h1><small>유나와 함께하는 화투 한 판</small></div></div><nav><button id="guide" aria-pressed="false">패 표시</button><button id="sound" aria-pressed="true">효과음 켜짐</button><button id="new">새 판</button><button id="settings-open" aria-label="게임 규칙 설정">설정</button><button id="rules-open" aria-label="게임 규칙">?</button></nav></header>
+<header><div class="brand"><span>☾</span><div><h1>달빛맞고 <span class="version">V14</span></h1><small>유나와 함께하는 화투 한 판</small></div></div><nav><button id="guide" aria-pressed="false">패 표시</button><button id="sound" aria-pressed="true">효과음 켜짐</button><button id="new">새 판</button><button id="settings-open" aria-label="게임 규칙 설정">설정</button><button id="rules-open" aria-label="게임 규칙">?</button></nav></header>
 <article>
 <aside><img id="art" src="assets/expressions/neutral.webp" alt="유나 녹스"><div class="character-shade"></div><div class="character-info"><div class="identity"><span class="avatar-dot"></span><h2>유나 녹스</h2></div><p id="voice" aria-live="polite"></p><button id="record" aria-haspopup="dialog"></button></div></aside>
 <section class="table" aria-label="맞고 경기">
@@ -37,6 +37,7 @@
  <form id="rule-form">
   <div class="settings-head"><h2 id="settings-title">게임 규칙 설정</h2><div class="settings-head-actions"><button type="button" id="gallery-open">화투 도감</button><button type="button" id="settings-close" aria-label="설정 닫기">닫기</button></div></div>
   <div class="settings-body">
+   <fieldset><legend>대전 난이도</legend><label class="setting-select">유나의 실력<select name="difficulty" id="difficulty"><option value="0">하수 · 입문</option><option value="1">중수 · 기존 AI</option><option value="2">고수 · 전략형</option></select></label><p class="rule-note">하수는 단순 판단, 중수는 기존 전략, 고수는 족보와 상대 점수 및 위험도를 분석합니다. 난이도에 따른 패 조작은 없습니다.</p></fieldset>
    <fieldset><legend>화투 디자인</legend><label class="setting-select">화투패 스타일<select name="cardSkin" id="card-skin"><option value="classic">전통 화투 (기본)</option><option value="anime">애니메이션풍 (기존)</option></select></label><p class="rule-note">전통 화투는 첨부된 48장 원본 문양을 사용합니다. 조커는 기존 디자인을 유지합니다.</p></fieldset>
    <fieldset><legend>캐릭터</legend><label class="setting-select">유나 성격<select name="personality" id="personality"><option value="playful">장난기 많은</option><option value="gentle">다정하고 청순한</option><option value="tsundere">새침한 승부사</option></select></label><p class="rule-note">상황에 따라 표정과 대사가 바뀝니다. 성격은 대사와 반응에만 영향을 주며 게임 난이도나 규칙은 바뀌지 않습니다.</p></fieldset>
    <fieldset><legend>규칙 프리셋</legend><div class="preset-row"><button type="button" id="preset-standard">기본 맞고</button><button type="button" id="preset-extended">확장 맞고</button></div><p class="rule-note">프리셋 선택 후 개별 규칙을 변경할 수 있습니다.</p></fieldset>

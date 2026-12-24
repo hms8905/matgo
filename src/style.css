@@ -251,3 +251,5 @@ details{margin:13px 4px;color:#bdada9;font-size:13px;line-height:1.6}details p{m
 #history.gallery .gallery-card .card{width:100%;max-width:80px}
 #history.gallery .gallery-card .label{display:none}
 .gallery-card figcaption{margin-top:6px;font-size:11px;color:#e9d5b8;line-height:1.2;white-space:nowrap}
+
+.difficulty-label{font-size:.7em;font-weight:650;color:#d5b580;white-space:nowrap}

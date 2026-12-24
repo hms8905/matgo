@@ -1,6 +1,6 @@
 async function game(){
  const $=id=>document.getElementById(id)
- const {deal,act,ai,score,cards,defaults,options,special,specialForCard,remaining}=engine()
+ const {deal,act,ai,aiGo,aiGukjin,score,cards,defaults,options,special,specialForCard,remaining}=engine()
  let cardSkin='classic'
  try{if(localStorage.getItem('moonlit-card-skin-v13')==='anime')cardSkin='anime'}catch{}
  const legacyArt=await createCardArt()
@@ -128,7 +128,7 @@ async function game(){
   clearTimeout(timer)
   for(let i of [0,1]){
    let a=points(s.won[i]),side=i?'ai':'me'
-   $(side).innerHTML=`<strong>${title[i]}</strong><button type="button" class="wallet" aria-label="${title[i]} 포인트 ${i?200-ledger.data.mine:ledger.data.mine}P, 결산 내역 열기"><span>포인트</span><b>${i?200-ledger.data.mine:ledger.data.mine}<small>P</small></b></button><span class="stats">${remaining(s,i)}장 남음</span><div class="round-score"><span>이번 판</span><b><span class="go">${s.go[i]?s.go[i]+'고 ':''}${s.shakes?.[i]?.length?'×'+2**s.shakes[i].length:''}</span>${a.total}점</b></div>`
+   $(side).innerHTML=`<strong>${title[i]}${i?' <small class="difficulty-label">'+['하수','중수','고수'][rules.difficulty]+'</small>':''}</strong><button type="button" class="wallet" aria-label="${title[i]} 포인트 ${i?200-ledger.data.mine:ledger.data.mine}P, 결산 내역 열기"><span>포인트</span><b>${i?200-ledger.data.mine:ledger.data.mine}<small>P</small></b></button><span class="stats">${remaining(s,i)}장 남음</span><div class="round-score"><span>이번 판</span><b><span class="go">${s.go[i]?s.go[i]+'고 ':''}${s.shakes?.[i]?.length?'×'+2**s.shakes[i].length:''}</span>${a.total}점</b></div>`
    $(side).querySelector('.wallet').onclick=()=>report()
    $(side+'-piles').innerHTML=piles(s.won[i],[a.g,a.t,a.r,a.p])
   }
@@ -187,10 +187,9 @@ async function game(){
    if($('box').open||$('settings').open||$('special-choice').open){render();return}
    if(s.phase==='total'){move('total-stop');return}
    if(s.phase==='gukjin'){
-    const a=s.won[1],b=a.map(c=>c.id===32?{...c,k:'쌍피'}:c),x=points(a),y=points(b)
-    move(y.total>x.total||(y.total===x.total&&x.t<4&&y.p>=x.p+2)?'gukjin-pip':'gukjin-animal');return
+    move(aiGukjin(s));return
    }
-   move(s.phase==='play'?ai(s):s.phase==='draw'?null:remaining(s,1)>=3&&s.go[1]===0&&points(s.won[0]).total<Math.max(3,rules.target-2)&&s.hand[1].some(c=>s.field.some(f=>f.m===c.m))&&ledger.data.mine>points(s.won[1]).total*2?'go':'stop')
+   move(s.phase==='play'?ai(s):s.phase==='draw'?null:aiGo(s,ledger.data.mine))
   },s.phase==='draw'?drawDelay:1000)
  }
  function sound(capture=false){
@@ -414,8 +413,8 @@ async function game(){
  }
  $('box').addEventListener('close',()=>{$('history').classList.remove('gallery','statement');render()})
  $('reset-rules').onclick=()=>fillSettings(defaults)
- $('preset-standard').onclick=()=>fillSettings({...defaults,jokerCount:2,firstPpuk:false,firstTtadak:false,threePpuk:false,totalMode:1})
- $('preset-extended').onclick=()=>fillSettings({...defaults,jokerCount:2,jokerSteal:true})
+ $('preset-standard').onclick=()=>fillSettings({...defaults,difficulty:Number(form.elements.difficulty.value),jokerCount:2,firstPpuk:false,firstTtadak:false,threePpuk:false,totalMode:1})
+ $('preset-extended').onclick=()=>fillSettings({...defaults,difficulty:Number(form.elements.difficulty.value),jokerCount:2,jokerSteal:true})
  form.onsubmit=e=>{
   e.preventDefault()
   const values={}

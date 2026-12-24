@@ -5,9 +5,12 @@ function onlineModel(e){
  const contract=(typeof matchContract==='function'?matchContract:require('../core/match-view.js'))(e)
  const copy=x=>JSON.parse(JSON.stringify(x))
  const isInt=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
+ const drawLead=typeof leadDraw==='function'?leadDraw:require('../core/lead-draw.js').leadDraw
+ // 낮장밤일 decides the first round (and the first round after a 0P reset) on the host clock.
+ const firstLead=(rules,now)=>rules.leadMode===3?drawLead(e.cards,2,{date:new Date(now)}):null
  function create(rules,now=Date.now()){
-  const s=e.deal(e.options(rules),Math.floor(Math.random()*2));s.online=true
-  const m={s,rev:0,round:1,balance:[100,100],count:[0,0,0],rows:[],ready:[false,false],bonusCount:0,settled:false,deadline:now+30000,carry:0}
+  const o=e.options(rules),lead=firstLead(o,now),s=e.deal(o,lead?lead.starter:Math.floor(Math.random()*2));s.online=true
+  const m={s,lead,rev:0,round:1,balance:[100,100],count:[0,0,0],rows:[],ready:[false,false],bonusCount:0,settled:false,deadline:now+30000,carry:0}
   settle(m);return m
  }
  function addEntry(m,row){m.balance=row.after;m.rows??=[];m.rows.unshift(row);m.rows.splice(30)}
@@ -61,7 +64,7 @@ function onlineModel(e){
  }
  function snapshot(m,seat){
   const s=m.s
-  return {...contract.board(s,seat),rev:m.rev,round:m.round,balance:m.balance,count:m.count,rows:m.rows||[],ready:m.ready,settled:m.settled,deadline:m.deadline,result:result(m,seat),winner:s.phase==='end'?(s.winner??null):null,matchOver:m.balance.includes(0),motion:viewMotion(m,seat)}
+  return {...contract.board(s,seat),rev:m.rev,round:m.round,balance:m.balance,count:m.count,rows:m.rows||[],ready:m.ready,settled:m.settled,deadline:m.deadline,result:result(m,seat),winner:s.phase==='end'?(s.winner??null):null,matchOver:m.balance.includes(0),lead:m.lead||null,motion:viewMotion(m,seat)}
  }
  function apply(m,seat,a,now=Date.now()){
   const s=m.s
@@ -70,9 +73,9 @@ function onlineModel(e){
    if(s.phase!=='end'||m.ready[seat])return false
    m.motion=null;m.ready[seat]=true
    if(m.ready.every(Boolean)){
-    const reset=m.balance.includes(0), starter=reset?Math.floor(Math.random()*2):s.rules.leadMode===2?Math.floor(Math.random()*2):s.rules.leadMode===1?1-s.starter:s.winner??s.starter
+    const reset=m.balance.includes(0), lead=reset?firstLead(s.rules,now):null, starter=lead?lead.starter:reset?Math.floor(Math.random()*2):s.rules.leadMode===2?Math.floor(Math.random()*2):s.rules.leadMode===1?1-s.starter:s.winner??s.starter
     if(reset){m.balance=[100,100];m.carry=0;m.round=0}
-    m.s=e.deal(s.rules,starter,m.carry);m.s.online=true;m.round++;m.ready=[false,false];m.bonusCount=0;m.settled=false
+    m.s=e.deal(s.rules,starter,m.carry);m.s.online=true;m.lead=lead;m.round++;m.ready=[false,false];m.bonusCount=0;m.settled=false
    }
   }else if(a.type==='leave'){
    if(s.phase==='end')return false

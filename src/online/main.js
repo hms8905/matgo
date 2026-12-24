@@ -1,4 +1,4 @@
-import {onlineMotion} from './motion.js?v=20'
+import {onlineMotion} from './motion.js?v=21'
 const $=id=>document.getElementById(id)
 const e=engine(),model=onlineModel(e),policy=pointPolicy(),sounds=createGameSound()
 mountGameBoard($('game-board'));mountRuleSettings($('host-rules'))

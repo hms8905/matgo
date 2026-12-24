@@ -3,7 +3,7 @@ async function game(){
  const mode=new URLSearchParams(location.search).get('mode'),four=mode==='four',three=four||mode==='gostop',playerCount=three?3:2
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
  $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=20':'?mode=gostop&v=20';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=20':'?mode=four&v=20'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V20 · 4인':'달빛고스톱 V20';$('online-link').hidden=true}
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V21 · 4인':'달빛고스톱 V21';$('online-link').hidden=true}
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)
  const {deal,act,ai,aiGo,aiGukjin,score,cards,defaults,options,special,specialForCard,remaining}=e
@@ -265,6 +265,10 @@ async function game(){
   clearTimeout(timer);flights.cancel();dealer.cancel();fourDealer?.cancel();clearEffect();picker.cancel()
   const count=four?4:playerCount
   let starter=rules.leadMode===2?Math.floor(Math.random()*count):rules.leadMode===1?(ledger.data.starter===null?Math.floor(Math.random()*count):(ledger.data.starter+1)%count):(ledger.data.leader??Math.floor(Math.random()*count))
+  if(rules.leadMode===3&&ledger.data.leader==null){
+   const lead=leadDraw(cards,count);starter=lead.starter
+   starting=true;try{await showLeadDraw({result:lead,names:allNames,cards,art})}finally{starting=false}
+  }
   if(four){
    starting=true;const pre=table4.prepare(rules,starter);await previewFourDeal(pre);let sitter=pre.order[3],forced=true
    for(const id of pre.order.slice(1,3)){

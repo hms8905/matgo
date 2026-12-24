@@ -34,3 +34,12 @@ const el=face=>{const classes=new Set();return {classes,classList:{add:k=>classe
  assert([a,b,c].every(x=>!x.classes.has('deal-pending')))
  console.log('28/27/34-card deal schedules, first/repeat/reconnect detection, hidden hands, stagger, cancellation and reduced motion passed')
 })().catch(e=>{console.error(e);process.exitCode=1})
+// Dialog close events fire asynchronously, after "다음 판" has already started the deal.
+// A re-render then would rebuild the hand without deal-pending and reveal it early.
+{
+ const fs=require('node:fs'),read=p=>fs.readFileSync(__dirname+'/../'+p,'utf8'),game=read('src/game.js'),online=read('src/online/main.js')
+ for(const m of game.matchAll(/addEventListener\('close',\(\)=>\{?([^\n]*?)\}?\)\n/g))if(/render\(\)/.test(m[1]))assert(/if\(!dealing\)render\(\)/.test(m[1]),'single-player close handler re-renders during deal: '+m[1])
+ assert(/motionBusy&&arguments\.length===0\)return/.test(online),'online render must stay locked while the deal motion plays')
+ for(const m of online.matchAll(/addEventListener\('close',([^\n]*)/g))assert(!/render\(\)/.test(m[1]),'online close handler re-renders: '+m[1])
+ console.log('Dialog close during opening deal keeps hands hidden (single and online)')
+}

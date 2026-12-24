@@ -186,3 +186,10 @@ V27 — 온라인 안정화 (점검 상태 유지)
 - Firebase 콘솔에서 Realtime Database > 규칙의 전체 내용을 최신 database.rules.json으로 교체하여 게시해야 합니다. 실제 DB 규칙과 2~4인 접속 검증은 별도로 진행합니다.
 - online.html의 ONLINE_MAINTENANCE=true 상태에서는 Firebase 연결이 시작되지 않습니다. 규칙 게시·접속 검증 단계에서 해제합니다.
 - node tests/online-session.cjs / online-controller.cjs / online-transport.cjs: 좌석/관전, 동시 명령, 모션 결합, 방 시작과 취소 경쟁 및 모의 SDK 검증.
+
+V28 — 맞고·3인·4인 고스톱 자동 매칭
+- 온라인 로비의 대전 인원이 자동 매칭과 친구 방 만들기에 공통 적용됩니다. 싱글 각 모드에서 온라인으로 이동하면 같은 인원이 선택됩니다.
+- 기존 맞고 대기열(waiting)은 유지하며 3·4인 자동 매칭은 waitingGostop/3, waitingGostop/4에 각각 등록합니다. 서버 방 정보도 확인하며 다른 인원이나 비공개 방에는 자동 참가하지 않습니다.
+- 자동 매칭은 모드별 기본 규칙(4인은 광 1장당 1P, 쌍피 판매 사용)으로 진행하며 인원이 차면 자동 시작합니다. 3·4인은 최소 두 사람이 모이면 방장이 AI로 빈자리를 채울 수 있습니다. 친구 방 설정 및 참가 방식은 유지합니다.
+- Firebase Realtime Database > 규칙에서 새 database.rules.json 전체를 게시해야 3·4인 자동 매칭이 활성화됩니다. 기존 1:1 매칭 및 친구 방은 유지합니다.
+- node tests/online-transport.cjs / online-controller.cjs: 대전 인원별 대기열, 후보 검증, 참가 인원 검사, 버튼에서 선택한 인원 전달, 방 시작/AI 충원 조건 검증.

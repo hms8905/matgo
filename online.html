@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>달빛맞고 V27 · 온라인</title>
+<title>달빛맞고 V28 · 온라인</title>
 <link rel="stylesheet" href="src/style.css?v=27">
 <link rel="stylesheet" href="src/online/style.css?v=27">
 </head>
 <body class="online-page">
 <main class="online-shell">
-<header><div class="brand"><span>☾</span><div><h1>달빛맞고 <small>온라인</small></h1><small>실시간 맞고 · 고스톱 대전</small></div></div><nav><button id="guide" aria-pressed="false" hidden>패 표시</button><button id="sound" aria-pressed="true" hidden>효과음 켜짐</button><a class="online-back" href="index.html?v=27">싱글 플레이</a></nav></header>
+<header><div class="brand"><span>☾</span><div><h1>달빛맞고 <small>온라인</small></h1><small>실시간 맞고 · 고스톱 대전</small></div></div><nav><button id="guide" aria-pressed="false" hidden>패 표시</button><button id="sound" aria-pressed="true" hidden>효과음 켜짐</button><a class="online-back" href="index.html?v=28">싱글 플레이</a></nav></header>
 <section id="maintenance" class="online-panel waiting-panel" aria-labelledby="maintenance-title">
  <img src="assets/expressions/worried.webp" alt="">
  <div>
@@ -18,15 +18,15 @@
   <p>현재 온라인 대전 기능을 일시적으로 점검하고 있습니다.</p>
   <p>맞고, 3인·4인 고스톱의 싱글 플레이는 정상적으로 이용하실 수 있습니다.</p>
   <p>이용에 불편을 드려 죄송합니다.</p>
-  <a class="online-back" href="index.html?v=27">싱글 플레이로 돌아가기</a>
+  <a class="online-back" href="index.html?v=28">싱글 플레이로 돌아가기</a>
  </div>
 </section>
 <section id="lobby" class="online-panel" hidden>
  <div class="online-hero"><div><p class="eyebrow">ONLINE MATCH</p><h2>오늘의 상대를<br>만나보세요.</h2><p>닉네임만 입력하면 바로 대전을 시작할 수 있어요.</p></div><img src="assets/expressions/neutral.webp" alt=""></div>
  <div class="lobby-controls">
   <label for="nickname">닉네임</label><input id="nickname" maxlength="20" placeholder="닉네임 입력" autocomplete="nickname">
-  <button id="auto" disabled><b>자동 매칭</b><span>대기 중인 플레이어와 대전</span></button>
-  <label class="setting-select room-size" for="room-size">친구 대전 인원<select id="room-size"><option value="2">1:1 맞고</option><option value="3">3인 고스톱 (빈자리 AI)</option><option value="4">4인 고스톱 (빈자리 AI)</option></select></label>
+  <label class="setting-select room-size" for="room-size">대전 인원<select id="room-size"><option value="2">1:1 맞고</option><option value="3">3인 고스톱</option><option value="4">4인 고스톱</option></select></label>
+  <button id="auto" disabled><b id="auto-mode">1:1 맞고 자동 매칭</b><span>같은 대전 인원 · 기본 규칙으로 매칭</span></button>
   <button id="create" disabled><b>친구 대전 · 방 만들기</b><span>방 코드를 공유해 초대</span></button>
   <form id="join-form"><label for="room-code">방 코드</label><div class="join-row"><input id="room-code" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="8자리 코드"><button id="join" disabled>참가</button></div></form>
   <label class="setting-select">화투패 스타일<select id="card-skin"><option value="classic">전통 화투</option><option value="anime">애니메이션풍</option></select></label><button id="gallery-open" disabled>화투 도감</button>
@@ -71,7 +71,7 @@
  if (!ONLINE_MAINTENANCE) {
   document.getElementById('maintenance').hidden = true;
   for (const id of ['lobby', 'notice', 'guide', 'sound']) document.getElementById(id).hidden = false;
-  import('./src/online/main.js?v=27').catch(() => {
+  import('./src/online/main.js?v=28').catch(() => {
    document.getElementById('notice').textContent = '온라인 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.';
   });
  }

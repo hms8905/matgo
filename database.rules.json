@@ -17,7 +17,7 @@
           ".validate": "newData.val() === 'auto' || newData.val() === 'private'"
         },
         "size": {
-          ".validate": "newData.isNumber() && (newData.val() === 2 || (newData.parent().child('mode').val() === 'private' && (newData.val() === 3 || newData.val() === 4)))"
+          ".validate": "newData.isNumber() && (newData.val() === 2 || newData.val() === 3 || newData.val() === 4)"
         },
         "created": {
           ".validate": "newData.isNumber() && newData.val() <= now + 30000"
@@ -26,7 +26,7 @@
           ".validate": "newData.isString() && newData.val().length <= 3000"
         },
         "status": {
-          ".write": "auth != null && data.parent().exists() && data.parent().child('host').val() === auth.uid && newData.exists() && ((newData.val() === 'switching' && data.val() === 'waiting' && !data.parent().child('guest').exists()) || (newData.val() === 'waiting' && data.val() === 'switching') || (newData.val() === 'playing' && data.val() === 'waiting' && (data.parent().child('guest').exists() || data.parent().child('size').val() >= 3)) || (newData.val() === 'waiting' && data.val() === 'playing' && !root.child('views').child($code).exists()) || newData.val() === 'ended')",
+          ".write": "auth != null && data.parent().exists() && data.parent().child('host').val() === auth.uid && newData.exists() && ((newData.val() === 'switching' && data.val() === 'waiting' && !data.parent().child('guest').exists() && !data.parent().child('guest2').exists() && !data.parent().child('guest3').exists()) || (newData.val() === 'waiting' && data.val() === 'switching') || (newData.val() === 'playing' && data.val() === 'waiting' && (data.parent().child('guest').exists() || (data.parent().child('size').val() >= 3 && (data.parent().child('mode').val() === 'private' || data.parent().child('guest2').exists() || data.parent().child('guest3').exists())))) || (newData.val() === 'waiting' && data.val() === 'playing' && !root.child('views').child($code).exists()) || newData.val() === 'ended')",
           ".validate": "newData.val() === 'waiting' || newData.val() === 'switching' || newData.val() === 'playing' || newData.val() === 'ended'"
         },
         "guest": {
@@ -78,7 +78,7 @@
       ".indexOn": "created",
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['code','created']) && root.child('rooms').child(newData.child('code').val()).child('host').val() === auth.uid && root.child('rooms').child(newData.child('code').val()).child('mode').val() === 'auto'",
+        ".validate": "newData.hasChildren(['code','created']) && root.child('rooms').child(newData.child('code').val()).child('host').val() === auth.uid && root.child('rooms').child(newData.child('code').val()).child('mode').val() === 'auto' && (!root.child('rooms').child(newData.child('code').val()).child('size').exists() || root.child('rooms').child(newData.child('code').val()).child('size').val() === 2)",
         "code": {
           ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{8}$/)"
         },
@@ -87,6 +87,25 @@
         },
         "$other": {
           ".validate": false
+        }
+      }
+    },
+    "waitingGostop": {
+      "$size": {
+        ".read": "auth != null && ($size === '3' || $size === '4')",
+        ".indexOn": "created",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && ($size === '3' || $size === '4')",
+          ".validate": "newData.hasChildren(['code','created']) && root.child('rooms').child(newData.child('code').val()).child('host').val() === auth.uid && root.child('rooms').child(newData.child('code').val()).child('mode').val() === 'auto' && (($size === '3' && root.child('rooms').child(newData.child('code').val()).child('size').val() === 3) || ($size === '4' && root.child('rooms').child(newData.child('code').val()).child('size').val() === 4))",
+          "code": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{8}$/)"
+          },
+          "created": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 30000"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     },

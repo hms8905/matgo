@@ -2,6 +2,7 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-
 import {getAuth,setPersistence,browserSessionPersistence,signInAnonymously} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'
 import {getDatabase,ref,get,set,update,remove,onValue,onDisconnect,query,orderByChild,startAt,limitToFirst,serverTimestamp,runTransaction} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js'
 import {firebaseConfig} from './config.js?v=27'
+import {guestSlots,roomSize,slotsOf,guestCount,full,waitQueue} from './session.js?v=28'
 export async function connect(){
  const app=initializeApp(firebaseConfig),auth=getAuth(app)
  await setPersistence(auth,browserSessionPersistence)
@@ -14,7 +15,6 @@ export async function connect(){
  // Firebase root reference must omit the path argument; an empty path is invalid.
  const patch=v=>update(ref(db),v)
  const codeOf=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
- const guestSlots=['guest','guest2','guest3']
  async function create(name,mode,rules,size=2){
   for(let n=0;n<5;n++){
    const code=codeOf()
@@ -24,8 +24,9 @@ export async function connect(){
   throw new Error('방 코드 생성에 실패했어요.')
  }
  // Guest slots: guest (seat 1), guest2 (seat 2), guest3 (seat 3), up to the room size.
- async function join(code,name){
-  const room=await read('rooms/'+code),slots=guestSlots.slice(0,(room?.size||2)-1)
+ async function join(code,name,expectedSize=null){
+  const room=await read('rooms/'+code),slots=slotsOf(room)
+  if(expectedSize!==null&&(room?.mode!=='auto'||roomSize(room)!==expectedSize))throw new Error('다른 대전 유형의 방이에요.')
   if(!room||room.status!=='waiting'||room.host===uid||slots.some(k=>room[k]?.uid===uid))throw new Error('참가할 수 없는 방이에요.')
   for(const k of slots){
    if(room[k])continue
@@ -55,17 +56,27 @@ export async function connect(){
   const result=await runTransaction(R(path),current=>current?.uid===expectedUid?null:undefined,{applyLocally:false})
   return result.committed
  }
- const waitingQuery=()=>query(R('waiting'),orderByChild('created'),startAt(Date.now()-180000),limitToFirst(30))
- async function candidates(){
-  const s=await get(waitingQuery()),a=[]
-  s.forEach(v=>{if(v.key!==uid)a.push({uid:v.key,...v.val()})})
-  return a
+ const waitingQuery=n=>query(R(waitQueue(n)),orderByChild('created'),startAt(Date.now()-180000),limitToFirst(30))
+ async function candidates(size=2){
+  const s=await get(waitingQuery(size)),a=[]
+  s.forEach(v=>{const x=v.val();if(v.key!==uid&&/^[A-Z0-9]{8}$/.test(x?.code))a.push({uid:v.key,code:x.code})})
+  // Refresh timestamps keep entries alive, but actual room creation time sets priority.
+  // Prefer already populated rooms so new hosts can consolidate into them.
+  const valid=await Promise.all(a.map(async c=>{
+   try{
+    const room=await read('rooms/'+c.code)
+    if(room?.mode==='auto'&&room.host===c.uid&&roomSize(room)===size&&room.status==='waiting'&&!full(room))return {...c,created:room.created,occupied:guestCount(room)}
+   }catch{}
+   return null
+  }))
+  return valid.filter(Boolean).sort((a,b)=>b.occupied-a.occupied||a.created-b.created||a.uid.localeCompare(b.uid))
  }
- async function publishWait(code){
-  await onDisconnect(R('waiting/'+uid)).remove()
-  await write('waiting/'+uid,{code,created:serverTimestamp()})
+ async function publishWait(code,size=2){
+  const path=waitQueue(size)+'/'+uid
+  await onDisconnect(R(path)).remove()
+  await write(path,{code,created:serverTimestamp()})
  }
- async function clearWait(){await remove(R('waiting/'+uid));await onDisconnect(R('waiting/'+uid)).cancel()}
+ async function clearWait(size=2){const path=waitQueue(size)+'/'+uid;await remove(R(path));await onDisconnect(R(path)).cancel()}
  async function presence(code){
   const p='presence/'+code+'/'+uid
   await onDisconnect(R(p)).remove();await write(p,true)

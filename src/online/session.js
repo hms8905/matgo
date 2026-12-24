@@ -2,6 +2,11 @@
 export const guestSlots=['guest','guest2','guest3']
 export const roomSize=r=>[3,4].includes(r?.size)?r.size:2
 export const slotsOf=r=>guestSlots.slice(0,roomSize(r)-1)
+export const guestCount=r=>r?slotsOf(r).filter(k=>r[k]).length:0
+export const full=r=>!!r&&guestCount(r)===roomSize(r)-1
+// Keep the original 맞고 queue so old clients can never see 3/4-player rooms.
+export const waitQueue=n=>n===3||n===4?'waitingGostop/'+n:'waiting'
+export const modeName=n=>n===2?'1:1 맞고':n+'인 고스톱'
 export const seatOf=(r,uid)=>{
  if(!r||!uid)return null
  if(r.host===uid)return 0

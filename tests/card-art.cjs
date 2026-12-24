@@ -1,0 +1,18 @@
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict')
+const root=path.resolve(__dirname,'..')
+const engine=vm.runInNewContext(fs.readFileSync(path.join(root,'src/engine.js'),'utf8')+'\nengine()')
+const classic=vm.runInNewContext(fs.readFileSync(path.join(root,'assets/hwatu-classic.js'),'utf8')+'\nHWATU_CLASSIC')
+const manifest=JSON.parse(fs.readFileSync(path.join(root,'assets/hwatu/classic/manifest.json')))
+const {createSkinArt}=require('../src/cards.js')
+assert.equal(classic.length,48);assert.equal(new Set(classic).size,48)
+assert.equal(manifest.cards.length,48)
+for(const [i,c] of engine.cards.slice(0,48).entries()){
+ const m=manifest.cards[i];assert.equal(m.id,c.id);assert.equal(m.m,c.m);assert.equal(m.k,c.k)
+ const b=fs.readFileSync(path.join(root,'assets/hwatu/classic',m.file));assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,12),'WEBP')
+ assert.equal(classic[c.id],'data:image/webp;base64,'+b.toString('base64'))
+}
+let skin='classic';const art=createSkinArt(c=>'legacy:'+c.id,classic,()=>skin)
+for(const c of engine.cards)assert.equal(art(c),c.id<48?classic[c.id]:'legacy:'+c.id)
+assert.equal(art({...engine.cards[32],k:'쌍피'}),classic[32])
+skin='anime';for(const c of engine.cards)assert.equal(art(c),'legacy:'+c.id)
+console.log('48 unique supplied card assets, month/type ID mapping, both skins, jokers and gukjin verified')

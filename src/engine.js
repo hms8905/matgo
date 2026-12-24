@@ -1,0 +1,230 @@
+function engine(){
+ const sets=['광 홍단 피 피','새 홍단 피 피','광 홍단 피 피','새 초단 피 피','열끗 초단 피 피','열끗 청단 피 피','열끗 초단 피 피','광 새 피 피','열끗 청단 피 피','열끗 청단 피 피','광 쌍피 피 피','광 열끗 띠 쌍피']
+ const jokers=Array.from({length:4},(_,i)=>({m:0,k:'조커',id:48+i}))
+ const cards=sets.flatMap((s,i)=>s.split(' ').map((k,j)=>({m:i+1,k,id:i*4+j}))).concat(jokers)
+ const defaults={target:7,jokerCount:0,jokerPip:2,godori:true,red:true,blue:true,grass:true,goBonus:true,piBak:true,piBakZero:true,gwangBak:true,animalBak:true,goBak:true,ppuk:true,shake:true,bomb:true,jjok:true,ttadak:true,sweep:true,nagari:true,nagariChain:true,totalMode:2,totalPoints:7,threePpuk:true,threePpukPoints:7,firstPpuk:true,firstTtadak:true,gukjin:true,jokerSteal:false,leadMode:0}
+ function remaining(s,i){return s.hand[i].length+(s.credits?.[i]||0)}
+ function options(raw={}){
+  const o={...defaults}
+  for(const k of Object.keys(defaults))if(typeof defaults[k]==='boolean'&&typeof raw[k]==='boolean')o[k]=raw[k]
+  for(const [k,allowed] of Object.entries({target:[5,7,10],jokerCount:[0,1,2,3,4],jokerPip:[2,3],totalMode:[0,1,2],totalPoints:[7,10],threePpukPoints:[7,10],leadMode:[0,1,2]}))if(allowed.includes(Number(raw[k])))o[k]=Number(raw[k])
+  return o
+ }
+ const count=(a,k)=>a.filter(c=>c.k===k).length
+ const pip=c=>['피','쌍피','조커'].includes(c.k)
+ function score(a,r=defaults){
+  let g=count(a,'광'),b=count(a,'새'),t=b+count(a,'열끗'),p=count(a,'피')+2*count(a,'쌍피')+r.jokerPip*count(a,'조커')
+  let ribbons=['홍단','청단','초단'].map(k=>count(a,k)),n=count(a,'띠')+ribbons.reduce((n,x)=>n+x,0)
+  let total=[0,0,0,a.some(c=>c.m===12&&c.k==='광')?2:3,4,15][g]+Math.max(0,t-4)+Math.max(0,n-4)+Math.max(0,p-9)+(b===3&&r.godori?5:0)+3*ribbons.filter((x,i)=>x===3&&r[['red','blue','grass'][i]]).length
+  return {total,g,t,r:n,p}
+ }
+ function deal(raw,starter=0,carry=0){
+  const rules=options(raw)
+  let d=cards.slice(0,48+rules.jokerCount)
+  for(let i=d.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
+  let field=[],initial=[]
+  while(field.length<8){const c=d.shift();(c.m?field:initial).push(c)}
+  let hand=[d.splice(0,10),d.splice(0,10)]
+  const totals=a=>Array.from({length:12},(_,i)=>i+1).filter(m=>a.filter(c=>c.m===m).length===4)
+  const ft=totals(field),ht=hand.map(totals)
+  if(!rules.totalMode&&(ft.length||ht.some(a=>a.length)))return deal(rules,starter,carry)
+  const s={rules,field,hand,d,won:starter?[[],initial]:[initial,[]],go:[0,0],last:[rules.target-1,rules.target-1],turn:starter,starter,carry:rules.nagari?carry:0,phase:'play',pending:null,played:null,ppukOwners:{},ppukBonuses:{},shakes:[[],[]],bombs:[[],[]],credits:[0,0],turns:[0,0],ppuks:[0,0],streak:[0,0],bonuses:[],totalMultiplier:[0,0],gukjinChosen:false,log:[],events:[],result:''}
+  if(rules.ppuk)for(let m=1;m<=12;m++)if(field.filter(c=>c.m===m).length===3)s.ppukOwners[m]=-1
+  if(rules.totalMode){
+   if(ft.length||ht.every(a=>a.length)){finish(s,null);s.result='총통 나가리';return s}
+   const i=ht.findIndex(a=>a.length)
+   if(i>=0){s.totalOwner=i;s.totalMonth=ht[i][0];if(rules.totalMode===1)finishFixed(s,i,rules.totalPoints,'총통');else s.phase='total'}
+  }
+  return s
+ }
+ const value=c=>({광:6,새:4,열끗:3,피:1,쌍피:2.5,조커:9}[c.k]||3.2)
+ function special(s){
+  if(s.phase!=='play')return []
+  const i=s.turn,result=[],hand=s.hand[i],shakes=s.shakes?.[i]||[]
+  for(let m=1;m<=12;m++){
+   if(hand.filter(c=>c.m===m).length!==3)continue
+   const onField=s.field.filter(c=>c.m===m).length
+   if(s.rules.shake&&!onField&&!shakes.includes(m))result.push({type:'shake',month:m})
+   if(s.rules.bomb&&onField===1)result.push({type:'bomb',month:m})
+  }
+  if(s.credits?.[i]>0)result.push({type:'bomb-draw'})
+  return result
+ }
+ function specialForCard(s,c){
+  if(!c||!s.hand[s.turn].includes(c))return null
+  return special(s).find(a=>a.month===c.m)||null
+ }
+ function ai(s){
+  const choices=special(s),bomb=choices.find(x=>x.type==='bomb'),shake=choices.find(x=>x.type==='shake')
+  if(bomb)return bomb
+  if(shake)return {...shake,cardId:s.hand[s.turn].filter(c=>c.m===shake.month).sort((a,b)=>value(a)-value(b))[0].id}
+  if(!s.hand[s.turn].length)return choices.find(x=>x.type==='bomb-draw')
+
+  const rank=c=>{
+   if(!c.m)return 100
+   let a=s.field.filter(x=>x.m===c.m)
+   return a.length?10+value(c)+Math.max(...a.map(value))+(a.length===3?12:0)+(s.ppukOwners?.[c.m]===s.turn?5:0):-value(c)
+  }
+  return s.hand[s.turn].slice().sort((a,b)=>rank(b)-rank(a))[0]
+ }
+ function event(s,label,steal=0){
+  let got=0
+  const from=s.won[1-s.turn]
+  for(let n=0;n<Number(steal);n++){
+   let j=from.findIndex(c=>c.k==='피')
+   if(j<0)j=from.findIndex(pip)
+   if(j<0)break
+   s.won[s.turn].push(from.splice(j,1)[0]);got++
+  }
+  const message=label+(steal?' · 상대 피 카드 '+got+'장 획득':'')
+  s.events.push(message);s.log.push(message)
+ }
+ function joker(s,c){s.won[s.turn].push(c);event(s,'조커 · 피 '+s.rules.jokerPip+'장',s.rules.jokerSteal?1:0)}
+ function bonus(s,label,points){(s.bonuses??=[]).push({i:s.turn,label,points});event(s,label+' · '+points+'P')}
+ function finishFixed(s,i,base,label){
+  s.phase='end';s.winner=i
+  const multipliers=Array.from({length:s.rules.nagari?(s.carry||0):0},()=> '나가리')
+  s.settlement={base,points:base*2**multipliers.length,multipliers,label}
+  s.result=(i?'유나 승리':'내 승리')+' · '+label+' '+s.settlement.points+'점'
+ }
+ function endTurn(s){
+  const i=s.turn
+  if(s.rules.gukjin&&!s.gukjinChosen&&s.won[i].some(c=>c.id===32&&c.k==='열끗')){s.phase='gukjin';return}
+  decide(s)
+ }
+ function decide(s){
+  const i=s.turn
+  s.turns??=[0,0];s.turns[i]++
+  const n=score(s.won[i],s.rules).total
+  if(n>s.last[i]){if(remaining(s,i)&&s.d.length)s.phase='go';else finish(s,i)}
+  else advance(s)
+ }
+ function resolveDrawBonuses(s,month){
+  const extras=s.drawBonuses||[];s.drawBonuses=[]
+  if(month){(s.ppukBonuses??={})[month]=extras}
+  else for(const c of extras)joker(s,c)
+ }
+ function match(s,c,step,pick){
+  const a=s.field.filter(x=>x.m===c.m),p=s.played
+  if(a.length===2&&!s.turn&&!pick){
+   s.pending={c,step,a};s.phase='pick';return
+  }
+  s.pending=null
+  const take=a.length===2?[pick||a.slice().sort((x,y)=>value(y)-value(x))[0]]:a
+  s.log.push((step==='hand'?'낸 패 ':'뒤집기 ')+c.m+'월 '+c.k+(take.length?' · '+(take.length+1)+'장 획득':' · 바닥에 놓음'))
+  if(take.length){
+   s.field=s.field.filter(x=>!take.includes(x));s.won[s.turn].push(c,...take)
+   if(take.length===3&&s.rules.ppuk&&Object.hasOwn(s.ppukOwners||{},c.m)){
+    const own=s.ppukOwners[c.m]===s.turn
+    delete s.ppukOwners[c.m];s.won[s.turn].push(...(s.ppukBonuses?.[c.m]||[]));if(s.ppukBonuses)delete s.ppukBonuses[c.m];event(s,own?'자뻑 회수':'뻑 회수',own?2:1)
+   }
+  }
+  else s.field.push(c)
+  if(step==='hand'){
+   s.played={c,count:a.length,take};s.phase='draw';return
+  }
+  const finalTurn=!remaining(s,s.turn)||!s.d.some(x=>x.m),i=s.turn
+  let ppuk=false
+  if(p&&p.c.m===c.m){
+   if(s.rules.ppuk&&!finalTurn&&p.count===1&&a.length===0){
+    const returned=[p.c,...p.take];s.won[i]=s.won[i].filter(x=>!returned.includes(x));s.field.push(...returned);(s.ppukOwners??={})[c.m]=i;event(s,'뻑 · 세 장을 바닥에');ppuk=true
+    s.ppuks??=[0,0];s.streak??=[0,0];s.ppuks[i]++;s.streak[i]++
+    if(s.rules.firstPpuk&&s.streak[i]===(s.turns?.[i]||0)+1&&s.streak[i]<=3)bonus(s,['','첫뻑','2연뻑','3연뻑'][s.streak[i]],7*s.streak[i])
+   }else if(s.rules.ppuk&&finalTurn&&p.count===1&&a.length===0){s.field=s.field.filter(x=>x!==c);s.won[i].push(c);event(s,'막판 · 세 장 획득')}
+   else if(s.rules.jjok&&!finalTurn&&p.count===0&&take.includes(p.c))event(s,'쪽',1)
+   else if(s.rules.ttadak&&p.count===2&&take.length===1){event(s,'따닥',1);if(s.rules.firstTtadak&&!(s.turns?.[i]||0))bonus(s,'첫따닥',7)}
+  }
+  if(!ppuk&&s.streak)s.streak[i]=0
+  resolveDrawBonuses(s,ppuk?c.m:null)
+  if(s.rules.sweep&&!finalTurn&&!s.field.length)event(s,'쓸',1)
+  if(s.d.length&&s.d.every(x=>!x.m))while(s.d.length)joker(s,s.d.pop())
+  if(ppuk&&s.rules.threePpuk&&s.ppuks[i]>=3){finishFixed(s,i,s.rules.threePpukPoints,'삼뻑');return}
+  endTurn(s)
+ }
+ function settlement(s,i){
+  const a=score(s.won[i],s.rules),b=score(s.won[1-i],s.rules),n=s.go[i],r=s.rules
+  let points=a.total,multipliers=[]
+  if(r.nagari)for(let j=0;j<(s.carry||0);j++)multipliers.push('나가리')
+  for(let j=0;j<(s.totalMultiplier?.[i]||0);j++)multipliers.push('총통 계속')
+  if(r.goBonus){points+=Math.min(n,2);for(let j=3;j<=n;j++)multipliers.push(j+'고')}
+  for(const m of s.shakes?.[i]||[])if(!(s.totalMultiplier?.[i]&&s.totalMonth===m))multipliers.push(m+'월 '+(s.bombs?.[i]?.includes(m)?'폭탄':'흔들기'))
+  if(r.piBak&&a.p>=10&&(b.p>=1||r.piBakZero)&&b.p<=7)multipliers.push('피박')
+  if(r.gwangBak&&a.g>=3&&b.g===0)multipliers.push('광박')
+  if(r.animalBak&&a.t>=7)multipliers.push('멍박')
+  if(r.goBak&&s.go[1-i]>0)multipliers.push('고박')
+  return {base:a.total,points:points*2**multipliers.length,multipliers}
+ }
+ function finish(s,i){
+  s.phase='end';s.winner=i
+  if(i===null){s.result='나가리 · 무승부';return}
+  s.settlement=settlement(s,i)
+  s.result=(i?'유나 승리':'내 승리')+' · '+s.settlement.points+'점'+(s.settlement.multipliers.length?' · '+s.settlement.multipliers.join('·'):'')
+ }
+ function advance(s){
+  if(!s.d.length||!(remaining(s,0)+remaining(s,1)))return finish(s,null)
+  s.turn=1-s.turn;s.phase='play';s.played=null
+ }
+ function act(s,x){
+  let i=s.turn
+  switch(s.phase){
+   case 'total':{
+    const owner=s.totalOwner
+    if(x==='total-stop')finishFixed(s,owner,s.rules.totalPoints,'총통')
+    else if(x==='total-continue'){s.totalMultiplier[owner]=2;s.phase='play';s.turn=s.totalResume??s.starter;event(s,'총통 계속 · 승리 시 ×4')}
+    break
+   }
+   case 'gukjin':{
+    if(x!=='gukjin-pip'&&x!=='gukjin-animal')return
+    s.gukjinChosen=true
+    if(x==='gukjin-pip'){s.won[i]=s.won[i].map(c=>c.id===32?{...c,k:'쌍피'}:c);event(s,'국진 · 쌍피로 전환')}
+    else event(s,'국진 · 열끗 유지')
+    decide(s);break
+   }
+   case 'play':
+    if(x?.type){
+     if(!special(s).some(a=>a.type===x.type&&a.month===x.month))return
+     s.log=[];s.events=[]
+     s.shakes??=[[],[]];s.credits??=[0,0]
+     if(x.type==='shake'){
+      const group=s.hand[i].filter(c=>c.m===x.month)
+      const chosen=x.cardId===undefined?group.slice().sort((a,b)=>value(a)-value(b))[0]:group.find(c=>c.id===x.cardId)
+      if(!chosen)return
+      s.shakes[i].push(x.month)
+      event(s,x.month+'월 흔들기 · '+group.map(c=>c.k).join('·')+' 공개 · 승리 시 ×2')
+      // Declaring a shake commits the selected card in this very turn.
+      s.hand[i].splice(s.hand[i].indexOf(chosen),1)
+      match(s,chosen,'hand');return
+     }
+     if(x.type==='bomb'){
+      const taken=s.hand[i].filter(c=>c.m===x.month),field=s.field.filter(c=>c.m===x.month)
+      s.hand[i]=s.hand[i].filter(c=>c.m!==x.month);s.field=s.field.filter(c=>c.m!==x.month)
+      s.won[i].push(...taken,...field);s.credits[i]+=2;(s.bombs??=[[],[]])[i].push(x.month)
+      if(!s.shakes[i].includes(x.month))s.shakes[i].push(x.month)
+      event(s,x.month+'월 폭탄 · 승리 시 ×2',1)
+     }else{s.credits[i]--;event(s,'폭탄패 · 덱에서 한 장 뒤집기')}
+     s.played=null;s.phase='draw';return
+    }
+    if(!s.hand[i].includes(x))return
+    s.hand[i].splice(s.hand[i].indexOf(x),1);s.log=[];s.events=[]
+    if(!x.m){
+     joker(s,x);if(s.d.length)s.hand[i].push(s.d.pop())
+     if(s.rules.totalMode&&!(s.turns?.[i]||0)&&!s.totalMultiplier?.[i]&&s.totalOwner===undefined){
+      const m=s.hand[i].find(c=>c.m&&s.hand[i].filter(v=>v.m===c.m).length===4)?.m
+      if(m){s.totalOwner=i;s.totalMonth=m;s.totalResume=i;if(s.rules.totalMode===1)finishFixed(s,i,s.rules.totalPoints,'총통');else s.phase='total'}
+     }
+     return
+    }
+    match(s,x,'hand');break
+   case 'draw':{
+    let c=s.d.pop();s.drawBonuses=[]
+    while(c&&!c.m){s.drawBonuses.push(c);c=s.d.pop()}
+    if(c)match(s,c,'draw');else{resolveDrawBonuses(s,null);endTurn(s)}
+    break}
+   case 'pick':if(s.pending.a.includes(x))match(s,s.pending.c,s.pending.step,x);break
+   case 'go':
+    if(x==='stop')finish(s,i)
+    else if(x==='go'){s.last[i]=score(s.won[i],s.rules).total;s.go[i]++;s.log.push('고!');advance(s)}
+  }
+ }
+ return {deal,act,ai,score,cards,defaults,options,settlement,special,specialForCard,remaining}
+}

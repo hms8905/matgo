@@ -429,3 +429,24 @@ aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a
 @media(max-height:520px){.round-result{inset:0 0 28px}.round-result .result-panel{padding:5px 10px;gap:1px}.round-result .result-title{font-size:clamp(20px,7dvh,36px)}.round-result .result-points{font-size:clamp(14px,4dvh,22px)}.round-result .result-round,.round-result .result-winner{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.result-panel{animation:none}}
 .score .lead-badge{display:inline-block;vertical-align:middle;color:#ffdfa0;background:#584526;border:1px solid #cfac64;padding:1px 4px;border-radius:4px;font-size:10px;font-weight:800;line-height:1.25;white-space:nowrap}
+
+/* V30: interactive face-down lead draw (single and online). */
+.lead-picker{width:min(525px,calc(100vw - 16px));max-height:90dvh;overflow:auto;box-sizing:border-box}
+.lead-picker-note{margin:8px 0 4px;color:#ffe3b9;font-weight:750;font-size:14px}
+.lead-picker-time{margin:3px 0 8px;color:#cdb9a8;font-size:12px;font-variant-numeric:tabular-nums}
+.lead-picker-time[hidden]{display:none}
+.lead-picker-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:10px 0}
+.lead-pick-card{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:4px;border:1px solid #a7897b;background:#291e2b;color:#f5dfc7;border-radius:8px;cursor:pointer}
+.lead-pick-back{display:block;width:min(100%,62px);aspect-ratio:2/3;border:2px solid #f0d29a;border-radius:4px;box-shadow:0 3px 6px #0007;background:repeating-linear-gradient(45deg,#8a303d 0 3px,#aa4750 3px 6px);position:relative;box-sizing:border-box}
+.lead-pick-back::after{content:"";position:absolute;inset:4px;border:1px solid #f1b98588;border-radius:2px}
+.lead-pick-card:not(:disabled):hover,.lead-pick-card:not(:disabled):focus-visible{border-color:#ffe1a0;background:#50363d;outline:2px solid #ffe1a0;outline-offset:1px}
+.lead-pick-card:disabled{cursor:default;opacity:.62}
+.lead-pick-card.own{border-color:#f6d785;background:#4c4329;opacity:1}
+.lead-pick-card.taken{border-color:#9bb5aa;background:#27413c;opacity:1}
+.lead-pick-label{font-size:11px;font-weight:800;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;max-width:100%;display:block}
+.lead-picker-players{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin:10px 0}
+.lead-picker-players span{padding:4px 8px;border:1px solid #6d5566;border-radius:6px;color:#e0c9c6;font-size:11px;overflow-wrap:anywhere;max-width:100%}
+.lead-picker-players span.selected{color:#d3f8dd;border-color:#83b29c;background:#264339}
+.lead-picker-exit{font-size:12px;padding:6px 12px;margin-top:4px}
+@media(max-width:370px){.lead-picker-grid{gap:5px}.lead-pick-card{padding:2px}.lead-pick-label{font-size:10px}.lead-picker{padding:12px 9px}}
+@media(max-height:480px) and (orientation:landscape){.lead-picker-grid{grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}.lead-pick-card{padding:2px}.lead-picker{width:min(790px,calc(100vw - 16px));padding:9px 12px}.lead-picker-players{margin:4px 0}}

@@ -1,8 +1,8 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'
 import {getAuth,setPersistence,browserSessionPersistence,signInAnonymously} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'
-import {getDatabase,ref,get,set,update,remove,onValue,onDisconnect,query,orderByChild,startAt,limitToFirst,serverTimestamp,runTransaction} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js'
+import {getDatabase,ref,get,set,update,remove,onValue,onChildAdded,onChildChanged,onChildRemoved,onDisconnect,query,orderByChild,startAt,limitToFirst,serverTimestamp,runTransaction} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js'
 import {firebaseConfig} from './config.js?v=27'
-import {guestSlots,roomSize,slotsOf,guestCount,full,waitQueue,liveJoin,joinable} from './session.js?v=29'
+import {guestSlots,roomSize,slotsOf,guestCount,full,waitQueue,liveJoin,joinable} from './session.js?v=30'
 export async function connect(){
  const app=initializeApp(firebaseConfig),auth=getAuth(app)
  await setPersistence(auth,browserSessionPersistence)
@@ -11,6 +11,12 @@ export async function connect(){
  const db=getDatabase(app),uid=user.uid,R=p=>ref(db,p)
  const read=async p=>(await get(R(p))).val()
  const listen=(p,fn,fail)=>onValue(R(p),s=>fn(s.val()),fail)
+ // Child events preserve the host-observed arrival order for contested lead selections.
+ function listenCommands(code,fn,fail){
+  const node=R('commands/'+code),accept=s=>fn(s.key,s.val())
+  const stop=[onChildAdded(node,accept,fail),onChildChanged(node,accept,fail),onChildRemoved(node,s=>fn(s.key,null),fail)]
+  return ()=>stop.forEach(f=>f())
+ }
  const write=(p,v)=>set(R(p),v)
  // Firebase root reference must omit the path argument; an empty path is invalid.
  const patch=v=>update(ref(db),v)
@@ -120,5 +126,5 @@ export async function connect(){
   for(const k of guestSlots)if(room?.[k]?.uid){values['views/'+code+'/'+room[k].uid]=null;values['presence/'+code+'/'+room[k].uid]=null}
   await patch(values)
  }
- return {uid,read,listen,write,patch,create,join,leaveWaiting,requestLeave,releaseAbsent,releasePlaying,activate,candidates,publishWait,clearWait,presence,cleanup}
+ return {uid,read,listen,listenCommands,write,patch,create,join,leaveWaiting,requestLeave,releaseAbsent,releasePlaying,activate,candidates,publishWait,clearWait,presence,cleanup}
 }

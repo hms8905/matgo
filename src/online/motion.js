@@ -55,8 +55,9 @@ export function onlineMotion({art,cards,element,sounds,names}){
    if(next.lead&&(!previous||previous.round!==next.round||previous.phase!=='join')){await showLead(next.players.length,next.me);if(token!==generation)return}
    render(next,false);return
   }
+  if(next.phase==='lead'){render(next,false);return}
   const afterJoin=previous?.phase==='join'&&next.handCounts
-  if(afterJoin||isNewDeal(previous,next)){
+  if(afterJoin||previous?.phase==='lead'||isNewDeal(previous,next)){
    if(!afterJoin){await showLead(next.handCounts.length,next.seat);if(token!==generation)return}
    render({...next,phase:'deal',actions:[],pending:null},true)
    await dealer.board(element('game-board'),next.seat,next.starter??next.actor,next.handCounts.length)

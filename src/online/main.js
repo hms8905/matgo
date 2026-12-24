@@ -1,5 +1,5 @@
-import {onlineMotion} from './motion.js?v=29'
-import {guestSlots,roomSize,slotsOf,guestCount,full,modeName,seatOf,pileSeat,tableOf,tally,applyGuestBatch,liveJoin,guestAt,pendingAt,reservationCount,queueWanted,autoFillDeadline,pendingPromotions} from './session.js?v=29'
+import {onlineMotion} from './motion.js?v=30'
+import {guestSlots,roomSize,slotsOf,guestCount,full,modeName,seatOf,pileSeat,tableOf,tally,applyGuestBatch,liveJoin,guestAt,pendingAt,reservationCount,queueWanted,autoFillDeadline,pendingPromotions} from './session.js?v=30'
 const $=id=>document.getElementById(id)
 // 2 players: 1:1 맞고. 3 players: 고스톱. 4 players: 고스톱 where three play each round and
 // one sits out. Each room size has its own matchmaking queue.
@@ -15,7 +15,7 @@ const show=name=>{for(const id of ['lobby','waiting','match'])$(id).hidden=id!==
 const storageKey='moonlit-online-session-v27'
 let api,art,board,picker,skin='classic',roomCode=null,room=null,seat=null,view=null,match=null,busy=false,working=false,connected=false,unsubs=[],clearPresence=null,pendingCommands={},lastPublish=-1,presenceMap={},absentSince={},waitingSince=0,lastRefresh=0,autoPoll=0,actionPending=0,fillRequested=false,observer=null
 let queueOpen=null,autoFillAt=0,viewUnsub=null,queueWorking=false,queueRetryAt=0
-let presented=null,motion=null,motionBusy=false,presentationQueue=[],presentationGeneration=0
+let presented=null,motion=null,motionBusy=false,presentationQueue=[],presentationGeneration=0,leadPicker=null
 const ruleKeys={2:'moonlit-rules-v10',3:'moonlit-gostop-rules-v18',4:'moonlit-four-rules-v19'}
 function savedRules(n){try{return engineFor(n).options(JSON.parse(localStorage.getItem(ruleKeys[n])||'{}'))}catch{return engineFor(n).options()}}
 function savedSale(){try{const c=JSON.parse(localStorage.getItem('moonlit-sale-v19')||'{}');return {brightPrice:[1,2,3].includes(c.brightPrice)?c.brightPrice:1,sellDouble:c.sellDouble!==false}}catch{return {brightPrice:1,sellDouble:true}}}
@@ -47,7 +47,7 @@ function names(v=presented||view){
 // Point report from my perspective. 3/4 players reuse the offline 고스톱 statement,
 // rotated so that index 0 is always "나".
 function report(){
- if(!view||seat===null||motionBusy)return
+ if(!view||seat===null||motionBusy||view.phase==='lead')return
  const v=view,T=tableOf(v,names(v)),i=T.me,n=T.balance.length,next=v.phase==='end'&&!v.ready[i]&&connected?()=>send({type:'ready'}):null
  if(n===2){const j=1-i;showPointReport({row:v.phase==='end'&&v.rows?.[0]?.kind==='round'?policy.perspective(v.rows[0],i,names()[j]):null,mine:v.balance[i],count:[v.count[i],v.count[j],v.count[2]],rows:(v.rows||[]).map(r=>policy.perspective(r,i,names()[j])),other:names()[j],saved:true,next,nextLabel:v.matchOver?'100P로 재대결':'다음 판 준비'});return}
  const rot=a=>a.slice(i).concat(a.slice(0,i)),idx=k=>k==null?null:(k-i+n)%n
@@ -85,8 +85,18 @@ function renderJoin(v,locked){
  if(!dlg.open)dlg.showModal()
  $('record').textContent=(t=>t.wins+'승 '+t.losses+'패 '+t.draws+'무 · 관전 '+t.spectated+' · 포인트 내역')(tally(v))
 }
+function renderLead(v,locked){
+ show('match');$('match-round').textContent=v.round+'판 · '+modeName(size);$('match-code').textContent='방 '+roomCode;renderRoster()
+ renderRoundResult($('round-result'),null)
+ if($('four-join').open)$('four-join').close()
+ if($('box').open)$('box').close()
+ if(!leadPicker)leadPicker=createLeadPicker({onPick:(slot,drawId)=>send({type:'lead-pick',slot,drawId}),onExit:()=>$('exit').click()})
+ leadPicker.render(v.leadSelection,{names:names(v),self:seat,locked:locked||!connected||Date.now()<actionPending,deadline:v.deadline})
+}
 function render(v=presented||view,locked=false){
  if(!v||!room||motionBusy&&arguments.length===0)return
+ if(v.phase==='lead'){renderLead(v,locked);return}
+ leadPicker?.close()
  if(v.phase==='join'){renderRoundResult($('round-result'),null);renderJoin(v,locked);return}
  if($('four-join').open)$('four-join').close()
  const i=v.seat,me=v.me??v.seat,n=v.handCounts.length,who=k=>k===i&&!v.spectator?'나':names(v)[k]||'상대',own=!v.spectator&&v.actor===i&&Date.now()>actionPending,can=own&&connected&&!locked
@@ -133,6 +143,7 @@ async function drainPresentation(){
  try{
   while(presentationQueue.length&&token===presentationGeneration){
    const next=presentationQueue.shift()
+   if(next.phase!=='lead')leadPicker?.close()
    try{if(motion)await motion.run(presented,next,(v,locked)=>{if(token===presentationGeneration)render(v,locked||presentationQueue.length>0)})
     else render(next,true)
    }catch{if(token===presentationGeneration)render(next,true)}
@@ -145,7 +156,7 @@ async function drainPresentation(){
 }
 // Human seats that still receive snapshots (AI seats and players who left do not).
 function viewers(m){
- const n=m.players?m.players.length:m.s.hand.length,out=[]
+ const n=m.players?m.players.length:m.balance?.length||m.s.hand.length,out=[]
  for(let i=0;i<n;i++){if(m.players?.[i]?.ai||pendingAt(room,i)||guestAt(room,i)?.leaving)continue;const uid=uidOf(i);if(uid)out.push([i,uid])}
  return out
 }
@@ -168,11 +179,11 @@ async function hostAction(actor,a,expected){
  if(!model.apply(match,actor,a))return
  busy=true;try{await publish()}catch(err){msg('동기화 실패 · 연결을 다시 확인합니다. '+err.message)}finally{busy=false}
 }
-// Only concurrent ready commands share a revision; turn actions never run against a newer state.
+// Ready and same-draw lead selections may share a revision; normal turn actions cannot.
 async function processCommands(){
  if(!match||busy||lastPublish!==match.rev)return false
- const {applied,base,uids}=applyGuestBatch(model,match,room,pendingCommands)
- for(const uid of uids)if(pendingCommands[uid]?.rev===base)delete pendingCommands[uid]
+ const commands={...pendingCommands}, {applied,uids}=applyGuestBatch(model,match,room,commands)
+ for(const uid of uids)if(pendingCommands[uid]===commands[uid])delete pendingCommands[uid]
  if(!applied)return false
  busy=true;try{await publish()}catch{}finally{busy=false}
  return true
@@ -180,9 +191,21 @@ async function processCommands(){
 async function send(a){
  sounds.unlockAudio()
  if(!view||!roomCode||!connected||motionBusy||presented?.rev!==view.rev||Date.now()<actionPending)return
- if(seat===0){await hostAction(0,a,view.rev);return}
+ if(seat===0){
+  if(a.type==='lead-pick'){
+   // Put the host's click in the same ordered queue, even while publishing another claim.
+   // A guest command already observed by the host gets priority over a later host click.
+   if(match?.leadSelection?.drawId!==a.drawId)return
+   const uid=api.uid
+   delete pendingCommands[uid]
+   pendingCommands[uid]={rev:view.rev,action:JSON.stringify(a),local:true}
+   actionPending=Date.now()+1500;render()
+   await processCommands();return
+  }
+  await hostAction(0,a,view.rev);return
+ }
  actionPending=Date.now()+1500;render()
- try{await api.write('commands/'+roomCode+'/'+api.uid,{rev:view.rev,action:JSON.stringify(a)})}catch(err){msg('행동 전송 실패: '+err.message);actionPending=0;render()}
+ try{await api.write('commands/'+roomCode+'/'+api.uid,{rev:view.rev,action:JSON.stringify(a)})}catch(err){msg(a.type==='lead-pick'?'선택 상태가 바뀌었어요. 남은 패를 다시 골라 주세요.':'행동 전송 실패: '+err.message);actionPending=0;render()}
 }
 // Empty slots take the next unused AI (유나, 카이, 미라) in seat order, each at the level the
 // host picked for that AI in the waiting room (stored in the host's browser).
@@ -214,7 +237,7 @@ async function startHost(){
    msg('참가자가 나갔습니다. 다시 기다립니다.');return
   }
   const raw=JSON.parse(roster.rules),r=e.options(raw)
-  match=size===2?model.create(r):model.create(r,Date.now(),tablePlayers(roster),{sale:raw.sale,deferNext:liveJoin(roster)})
+  match=size===2?model.create(r,Date.now(),null,{interactiveLead:true}):model.create(r,Date.now(),tablePlayers(roster),{sale:raw.sale,deferNext:liveJoin(roster),interactiveLead:true})
   if(liveJoin(roster)){match.transition={promotions:[]};saveRoom();await finishTransition(code)}
   else{saveRoom();if(roster.mode==='auto')try{await api.clearWait(size);queueOpen=false}catch{};await publish()}
   msg('대전이 시작되었습니다.')
@@ -299,7 +322,7 @@ function setSize(n){
  if(art)bindBoard()
 }
 async function leaveLocal(message){
- await detach();picker?.cancel();if($('box').open)$('box').close();if($('four-join').open)$('four-join').close();presentationGeneration++;presentationQueue=[];motion?.cancel();renderRoundResult($('round-result'),null);motionBusy=false;presented=null;roomCode=null;room=null;seat=null;view=null;match=null;pendingCommands={};presenceMap={};lastPublish=-1;actionPending=0;absentSince={};fillRequested=false;autoFillAt=0;queueOpen=null;setSize(2);saveRoom();show('lobby');enable();msg(message||'대기실로 돌아왔습니다.')
+ await detach();picker?.cancel();leadPicker?.close();if($('box').open)$('box').close();if($('four-join').open)$('four-join').close();presentationGeneration++;presentationQueue=[];motion?.cancel();renderRoundResult($('round-result'),null);motionBusy=false;presented=null;roomCode=null;room=null;seat=null;view=null;match=null;pendingCommands={};presenceMap={};lastPublish=-1;actionPending=0;absentSince={};fillRequested=false;autoFillAt=0;queueOpen=null;setSize(2);saveRoom();show('lobby');enable();msg(message||'대기실로 돌아왔습니다.')
 }
 function subscribeView(code){
  if(viewUnsub||seat===0||seat===null||pendingAt(room,seat)||guestAt(room,seat)?.leaving)return
@@ -338,7 +361,11 @@ async function attach(code,restored=null){
  },err=>msg('방 연결 오류: '+err.message)))
  unsubs.push(api.listen('presence/'+code,v=>{presenceMap=v||{}},err=>msg(err.message)))
  if(seat===0){
-  unsubs.push(api.listen('commands/'+code,v=>{pendingCommands={...(v||{})}},err=>msg(err.message)))
+  if(api.listenCommands)unsubs.push(api.listenCommands(code,(uid,command)=>{
+   if(roomCode!==code)return
+   delete pendingCommands[uid];if(command)pendingCommands[uid]=command
+  },err=>msg(err.message)))
+  else unsubs.push(api.listen('commands/'+code,v=>{pendingCommands={...(v||{})}},err=>msg(err.message)))
   if(match){
    if(match.transition){try{await finishTransition(code)}catch(err){msg('다음 판 연결을 복구하는 중 · '+err.message)}}
    else if(room.status==='advancing'&&match.deferNext){await advanceHost()}
@@ -402,7 +429,7 @@ async function exit(){
   if(!connected)return
   if(seat===0){
    // 1:1 forfeits the round; a 고스톱 table simply closes when the host leaves.
-   if(size===2&&match&&match.s.phase!=='end'&&connected)await hostAction(0,{type:'leave'},match.rev)
+   if(size===2&&match&&match.s?.phase!=='end'&&connected)await hostAction(0,{type:'leave'},match.rev)
    if(match&&connected)await api.write('rooms/'+code+'/status','ended')
    if(r.mode==='auto')try{await api.clearWait(size)}catch{};await detach();if(match)await new Promise(resolve=>setTimeout(resolve,500));await api.cleanup(code,(await api.read('rooms/'+code))||r)
   }
@@ -427,7 +454,7 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(roomCode);ms
 let ticks=0
 setInterval(async()=>{
  if(!roomCode||!room)return
- if(view){const left=Math.max(0,Math.ceil((view.deadline-Date.now())/1000));$('timer').textContent=view.phase==='end'?'':left+'초';if(actionPending&&Date.now()>actionPending){actionPending=0;render()}}
+ if(view){leadPicker?.tick();const left=Math.max(0,Math.ceil((view.deadline-Date.now())/1000));$('timer').textContent=view.phase==='end'?'':left+'초';if(actionPending&&Date.now()>actionPending){actionPending=0;render()}}
  if(!connected)return
  if(seat===0&&room.mode==='auto'&&!busy&&!working&&!autoPoll){
   try{await syncQueue()}catch{}
@@ -473,11 +500,11 @@ setInterval(async()=>{
  for(const [k,uid] of viewers(match)){
   if(k===0)continue
   if(presenceMap[uid]){delete absentSince[uid];continue}
-  if(size===2&&match.s.phase==='end')continue
+  if(size===2&&match.s?.phase==='end')continue
   absentSince[uid]||=Date.now()
   if(Date.now()-absentSince[uid]>=60000){delete absentSince[uid];await hostAction(k,{type:'leave'},match.rev);return}
  }
- if(!match.join&&match.s.phase==='end')return
+ if(!match.join&&match.s?.phase==='end')return
  if(model.aiStep(match)){busy=true;try{await publish()}catch{}finally{busy=false};return}
  if(match.deadline<=Date.now()&&model.timeout(match)){busy=true;try{await publish()}catch{}finally{busy=false}}
 },500)
@@ -487,7 +514,7 @@ function bindBoard(){
  motion=onlineMotion({art,cards:e.cards,element:$,sounds,names})
  observer?.disconnect();observer=new ResizeObserver(()=>requestAnimationFrame(()=>board.fitCards()));observer.observe($('hand'));observer.observe($('field'))
  for(const id of ['field','hand'])$(id).onclick=ev=>{
-  if(!presented||presented.phase==='join'||presented.spectator||motionBusy||!connected||presented.rev!==view?.rev||Date.now()<actionPending)return
+  if(!presented||['join','lead'].includes(presented.phase)||presented.spectator||motionBusy||!connected||presented.rev!==view?.rev||Date.now()<actionPending)return
   if(ev.target.closest('[data-bomb-draw]')){send({type:'bomb-draw'});return}
   const el=ev.target.closest('button[data-id]');if(!el)return
   const cardId=Number(el.dataset.id),c=presented.hand.find(c=>c.id===cardId)
@@ -496,7 +523,7 @@ function bindBoard(){
  }
  for(const [id,pos] of [['me-piles',-1],['ai-piles',0],['ai2-piles',1]]){
   const el=$(id);if(!el)continue
-  el.onclick=()=>{if(!presented||!board||motionBusy)return;const k=pileSeat(presented,pos);if(k===null)return;const h=$('history');h.className='';h.replaceChildren();const title=document.createElement('h3');title.textContent=names(presented)[k]+'의 먹은 패';const row=document.createElement('div');row.className='row';row.innerHTML=presented.won[k].map(c=>board.card(c)).join('')||'아직 없어요';h.append(title,row);$('box').showModal()}
+  el.onclick=()=>{if(!presented||presented.phase==='lead'||!board||motionBusy)return;const k=pileSeat(presented,pos);if(k===null)return;const h=$('history');h.className='';h.replaceChildren();const title=document.createElement('h3');title.textContent=names(presented)[k]+'의 먹은 패';const row=document.createElement('div');row.className='row';row.innerHTML=presented.won[k].map(c=>board.card(c)).join('')||'아직 없어요';h.append(title,row);$('box').showModal()}
   el.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();el.click()}}
  }
 }
@@ -509,7 +536,7 @@ async function init(){
   bindBoard()
   picker=createSpecialPicker({art,describe:c=>c.m?c.m+'월 '+c.k:'조커 '+(view?.rules||rules).jokerPip+'피',getView:()=>presented,getToken:()=>view?.rev,onChoose:send})
   window.addEventListener('resize',()=>board.fitCards())
-  const {connect}=await import('./firebase.js?v=29');api=await connect()
+  const {connect}=await import('./firebase.js?v=30');api=await connect()
   api.listen('.info/connected',v=>{connected=!!v;enable();if(!v)msg('네트워크 연결을 기다리는 중…');else if(!roomCode)msg('온라인 서비스에 연결되었습니다.');else if(seat===0&&room?.mode==='auto'){queueOpen=null}if(view)render();else if(room)waiting()})
   enable();msg('온라인 서비스에 연결되었습니다.')
   let saved;try{saved=JSON.parse(sessionStorage.getItem(storageKey)||'null')}catch{}

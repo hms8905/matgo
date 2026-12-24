@@ -13,9 +13,11 @@ function onlineModel(e){
  const isInt=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
  const drawLead=typeof leadDraw==='function'?leadDraw:require('../core/lead-draw.js').leadDraw
  const shouldLead=typeof shouldDrawLead==='function'?shouldDrawLead:require('../core/lead-draw.js').shouldDrawLead
+ const leadOps=typeof createLeadSelection==='function'?{createLeadSelection,claimLeadSlot,randomLeadSlot,resolveLeadSelection,publicLeadSelection}:require('../core/lead-draw.js')
+ const LEAD_PICK_MS=25000
  const AI_DELAY=1100,DEAL_DELAY=2600,LEAD_DELAY=3400,JOIN_DELAY=1300
  const seatsOf=m=>m.s.hand.length
- const people=m=>m.players?m.players.length:seatsOf(m)
+ const people=m=>m.players?m.players.length:m.balance?.length||seatsOf(m)
  const idOf=(m,k)=>m.s?.seats?m.s.seats[k]:k
  const seatOf=(m,id)=>m.s?.seats?m.s.seats.indexOf(id):id
  const isAi=(m,id)=>!!m.players?.[id]?.ai
@@ -28,17 +30,43 @@ function onlineModel(e){
   const o=e.options(rules),probe=e.deal(o,0),seats=probe.hand.length
   const n=players&&(players.length===seats||(players.length===4&&seats===3))?players.length:seats
   const list=players&&players.length===n?players.map(p=>({name:String(p.name||'').slice(0,20)||'플레이어',ai:!!p.ai,...([0,1,2].includes(p.level)?{level:p.level}:{})})):null
-  const lead=firstLead(o,now,n),starter=lead?lead.starter:Math.floor(Math.random()*n)
-  const m={lead,rev:0,round:1,balance:Array(n).fill(100),count:Array(n+1).fill(0),rows:[],ready:Array(n).fill(false),bonusCount:0,settled:false,deadline:now+30000,carry:0}
+  const interactive=opt.interactiveLead===true,lead=interactive?null:firstLead(o,now,n),starter=lead?lead.starter:Math.floor(Math.random()*n)
+  const m={lead,interactiveLead:interactive,rules:o,rev:0,round:1,balance:Array(n).fill(100),count:Array(n+1).fill(0),rows:[],ready:Array(n).fill(false),bonusCount:0,settled:false,deadline:now+30000,carry:0}
   if(list)m.players=list
   if(n>2){m.records=Array.from({length:n},()=>[0,0,0,0]);if(opt.deferNext)m.deferNext=true}
   if(n===4){
    m.four=true;m.rules=o;m.sale={brightPrice:[1,2,3].includes(opt.sale?.brightPrice)?opt.sale.brightPrice:1,sellDouble:opt.sale?.sellDouble!==false};m.spectated=Array(4).fill(0);m.voluntary=null;m.leader=null;m.starterId=null;m.s=null
-   startFour(m,now,starter,lead?LEAD_DELAY:0);return m
+   if(interactive&&shouldLead(o.leadMode,true))startLead(m,now)
+   else startFour(m,now,starter,lead?LEAD_DELAY:0)
+   return m
   }
+  if(interactive&&shouldLead(o.leadMode,true)){startLead(m,now);return m}
   m.s=e.deal(o,starter);m.s.online=true
   if(list)m.aiAt=now+DEAL_DELAY+(lead?LEAD_DELAY:0)
   settle(m);return m
+ }
+ // ---- Interactive selection: private deck, public slot claims, one shared draw identifier.
+ function startLead(m,now,previous=null){
+  m.lead=null;m.join=null;m.s=null;m.motion=null;m.settled=false;m.bonusCount=0;m.ready=Array(people(m)).fill(false)
+  m.leadSerial=(m.leadSerial||0)+1
+  m.leadSelection=leadOps.createLeadSelection(e.cards,people(m),{date:new Date(now),...(previous?{day:previous.day,attempt:previous.attempt+1}:{}),drawId:m.leadSerial})
+  m.aiAt=now+AI_DELAY;m.deadline=now+LEAD_PICK_MS
+ }
+ function pickLead(m,id,a,now){
+  const l=m.leadSelection
+  if(!l||a.drawId!==l.drawId||!leadOps.claimLeadSlot(l,id,a.slot))return false
+  m.rev++
+  const result=leadOps.resolveLeadSelection(l,e.cards)
+  if(!result){m.aiAt=now+AI_DELAY;return true}
+  if(result.starter===null){startLead(m,now,l);return true}
+  m.leadSelection=null;m.lead=result
+  if(m.four){startFour(m,now,result.starter,LEAD_DELAY);return true}
+  m.s=e.deal(m.rules,result.starter,m.carry);m.s.online=true
+  m.aiAt=now+DEAL_DELAY+LEAD_DELAY;m.deadline=now+30000+LEAD_DELAY
+  settle(m);return true
+ }
+ function leadView(m,id){
+  return {phase:'lead',seat:id,me:id,entry:m.entryRevision?.[id]===m.rev,rev:m.rev,round:m.round,deadline:m.deadline,leadSelection:leadOps.publicLeadSelection(m.leadSelection),...(m.players?{players:m.players.map(p=>({name:p.name,ai:!!p.ai}))}:{}),motion:null}
  }
  // ---- 4 players: deal four hands, ask the two players after the dealer, then play 3.
  function startFour(m,now,starterId,extra=0){
@@ -174,6 +202,7 @@ function onlineModel(e){
    join:{order:pre.order,dealer:pre.starter,asking:asking(m),choices:m.join.choices,must:m.voluntary,hand:copy(pre.hands[id]),fieldTop:copy(pre.field[0]),fieldCount:pre.field.length,sale:m.sale},carry:m.carry,motion:null}
  }
  function snapshot(m,id){
+  if(m.leadSelection)return leadView(m,id)
   if(m.join)return joinView(m,id)
   const s=m.s,k=seatOf(m,id),spectator=k<0
   const view={...contract.board(s,spectator?0:k),entry:m.entryRevision?.[id]===m.rev,rev:m.rev,round:m.round,starter:s.starter,count:m.count,rows:rowsFor(m,id),ready:m.ready,settled:m.settled,deadline:m.deadline,result:result(m,id),winner:s.phase==='end'?(s.winner??null):null,matchOver:m.balance.includes(0),lead:m.lead||null,motion:viewMotion(m,spectator?-1:k)}
@@ -186,15 +215,16 @@ function onlineModel(e){
  }
  function nextRound(m,now){
   const s=m.s,n=people(m);m.motion=null
-  const reset=m.balance.includes(0), lead=firstLead(m.rules||s.rules,now,n,reset)
+  const reset=m.balance.includes(0), interactive=m.interactiveLead&&shouldLead((m.rules||s.rules).leadMode,reset), lead=interactive?null:firstLead(m.rules||s.rules,now,n,reset)
   if(m.four){
    if(reset){m.balance=Array(4).fill(100);m.carry=0;m.round=0;m.voluntary=null;m.leader=null;m.starterId=null}
    const r=m.rules.leadMode,rand=()=>Math.floor(Math.random()*4)
    const starter=lead?lead.starter:reset?rand():r===2?rand():r===1?(m.starterId==null?rand():(m.starterId+1)%4):(m.leader??rand())
-   m.lead=lead;m.round++;startFour(m,now,starter,lead?LEAD_DELAY:0);return
+   m.lead=lead;m.round++;if(interactive)startLead(m,now);else startFour(m,now,starter,lead?LEAD_DELAY:0);return
   }
   const starter=lead?lead.starter:reset?Math.floor(Math.random()*n):s.rules.leadMode===2?Math.floor(Math.random()*n):s.rules.leadMode===1?(s.starter+1)%n:s.winner??s.starter
   if(reset){m.balance=Array(n).fill(100);m.carry=0;m.round=0}
+  if(interactive){m.round++;m.rules=s.rules;startLead(m,now);return}
   m.s=e.deal(s.rules,starter,m.carry);m.s.online=true;m.lead=lead;m.round++;m.ready=Array(n).fill(false);m.bonusCount=0;m.settled=false
   if(m.players)m.aiAt=now+DEAL_DELAY+(lead?LEAD_DELAY:0)
   settle(m)
@@ -218,7 +248,7 @@ function onlineModel(e){
    if(m.spectated)m.spectated[p.id]=0
    if(m.voluntary===p.id)m.voluntary=null
   }
-  nextRound(m,now);m.rev++;if(!m.join)m.deadline=now+30000
+  nextRound(m,now);m.rev++;if(!m.join&&!m.leadSelection)m.deadline=now+30000
   return true
  }
  // id: the acting player (identity). In 4-player rounds it is mapped to its game seat.
@@ -232,11 +262,13 @@ function onlineModel(e){
     if(m.s?.phase==='end'&&!m.join){m.ready[id]=true;if(m.ready.every(Boolean)&&!m.deferNext)nextRound(m,now)}
     m.rev++;return true
    }
+   if(m.leadSelection){m.leadSelection=null;m.lead=null;m.s=e.deal(m.rules,0,m.carry);m.s.online=true}
    const s=m.s
    if(s.phase==='end')return false
    m.motion=null;s.phase='end';s.winner=1-id;s.settlement=null;s.result='기권';s.settlement={base:m.balance[id],points:m.balance[id],multipliers:[],label:'기권'}
    settle(m);m.rev++;m.deadline=now+30000;return true
   }
+  if(m.leadSelection)return a.type==='lead-pick'&&pickLead(m,id,a,now)
   if(m.join){
    if(a.type!=='join'&&a.type!=='sit')return false
    if(!decide(m,id,a.type==='join',now))return false
@@ -266,8 +298,8 @@ function onlineModel(e){
    m.motion={frames:shots}
    if(m.players)m.aiAt=now+AI_DELAY
   }
-  if(!m.join)settle(m)
-  m.rev++;m.deadline=now+30000;return true
+  if(!m.join&&!m.leadSelection)settle(m)
+  m.rev++;if(!m.leadSelection)m.deadline=now+30000;return true
  }
  // smart: an AI player at the table's difficulty; otherwise a timed-out human (safe defaults).
  function autoAction(m,seat,smart){
@@ -282,6 +314,7 @@ function onlineModel(e){
  const joinChoice=(m,id)=>makeTable(e).aiJoin(m.join.pre.hands[id],isAi(m,id)?levelOf(m,id):1)?{type:'join'}:{type:'sit'}
  function timeout(m,now=Date.now()){
   if(m.deadline>now)return false
+  if(m.leadSelection){const l=m.leadSelection,id=l.claims.indexOf(null);return id>=0&&pickLead(m,id,{drawId:l.drawId,slot:leadOps.randomLeadSlot(l)},now)}
   if(m.join){const id=asking(m);return id!=null&&apply(m,id,joinChoice(m,id),now)}
   if(m.s.phase==='end')return false
   const seat=actor(m.s),id=idOf(m,seat)
@@ -290,6 +323,13 @@ function onlineModel(e){
  // Host tick: let an AI player act once its short "thinking" delay has passed.
  function aiStep(m,now=Date.now()){
   if(!m.players||now<(m.aiAt||0))return false
+  if(m.leadSelection){
+   const l=m.leadSelection
+   // AI only chooses after all human players have chosen; timeout handles idle humans.
+   if(l.claims.some((slot,id)=>slot===null&&!isAi(m,id)))return false
+   const id=l.claims.findIndex((slot,id)=>slot===null&&isAi(m,id))
+   return id>=0&&pickLead(m,id,{drawId:l.drawId,slot:leadOps.randomLeadSlot(l)},now)
+  }
   if(m.join){const id=asking(m);return id!=null&&isAi(m,id)&&apply(m,id,joinChoice(m,id),now)}
   if(m.s.phase==='end')return false
   const seat=actor(m.s),id=idOf(m,seat)

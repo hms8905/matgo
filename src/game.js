@@ -2,9 +2,9 @@ async function game(){
  const $=id=>document.getElementById(id)
  const mode=new URLSearchParams(location.search).get('mode'),four=mode==='four',three=four||mode==='gostop',playerCount=three?3:2
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
- $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=29':'?mode=gostop&v=29';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=29':'?mode=four&v=29'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V29 · 4인':'달빛고스톱 V29'}
- $('online-link').href='online.html?v=29'+(four?'&mode=four':three?'&mode=gostop':'')
+ $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=30':'?mode=gostop&v=30';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=30':'?mode=four&v=30'
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V30 · 4인':'달빛고스톱 V30'}
+ $('online-link').href='online.html?v=30'+(four?'&mode=four':three?'&mode=gostop':'')
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)
  const {deal,act,ai,aiGo,aiGukjin,score,cards,defaults,options,special,specialForCard,remaining}=e
@@ -284,15 +284,13 @@ async function game(){
   const fresh=!s||newTable===true||ledger.over()
   clearTimeout(outcomeTimer);renderRoundResult($('round-result'),null);decisionBusy=false;decision.cancel();ledger.restart()
   clearTimeout(timer);flights.cancel();dealer.cancel();fourDealer?.cancel();clearEffect();picker.cancel()
-  const count=four?4:playerCount
   // Random and stored leaders are identities; only players seated this round can lead.
   const anyone=()=>ring[Math.floor(Math.random()*ring.length)]
   let starter=rules.leadMode===2?anyone():rules.leadMode===1?(ledger.data.starter===null?anyone():ringNext(ring,ledger.data.starter)):(ledger.data.leader??anyone())
   if(!ring.includes(starter))starter=anyone()
   if(shouldDrawLead(rules.leadMode,fresh)){
    // Show the draw in seating order; map the winning position back to its identity.
-   const lead=leadDraw(cards,count);starter=ring[lead.starter]
-   starting=true;try{await showLeadDraw({result:lead,names:ring.map(i=>allNames[i]),cards,art})}finally{starting=false}
+   starting=true;try{const lead=await chooseSingleLead({names:ring.map(i=>allNames[i]),cards,art});starter=ring[lead.starter]}finally{starting=false}
   }
   if(four){
    starting=true;const pre=table4.prepare(rules,starter,ring);await previewFourDeal(pre);let sitter=pre.order[3],forced=true

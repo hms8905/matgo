@@ -49,21 +49,25 @@ export function tally(v){
  const wins=T.count[T.me],draws=T.count[N]
  return {wins,draws,losses:T.count.slice(0,N).reduce((a,b)=>a+b,0)-wins,spectated:0}
 }
-// Only ready commands for the same completed round can be coalesced across revisions.
-// Every other valid action is applied once, against the exact revision shown to the client.
+// Same draw selections can be accepted from older presented revisions: the draw identifier,
+// seat and slot still need to match, and a taken slot can never be claimed a second time.
+// Arrival order is the order in which the host observes child events (not client clocks).
 export function applyGuestBatch(model,match,room,commands){
- const base=match.rev,ending=match.s?.phase==='end'&&!match.join
- const batch=Object.entries(commands||{}).filter(([,c])=>c?.rev===base)
+ const base=match.rev,ending=match.s?.phase==='end'&&!match.join,drawId=match.leadSelection?.drawId
+ const parse=c=>{try{return JSON.parse(c.action)}catch{return null}}
+ const batch=Object.entries(commands||{}).filter(([,c])=>c?.rev===base||(drawId!=null&&c?.rev<base&&parse(c)?.type==='lead-pick'))
  let applied=false,round=match.s
  for(const [uid,c] of batch){
-  const k=seatOf(room,uid)
-  if(!k||match.players?.[k]?.ai||pendingAt(room,k)||guestAt(room,k)?.leaving)continue
+  const k=seatOf(room,uid),a=parse(c)
+  // Host lead clicks enter the same local queue, never the remote Firebase command path.
+  if(k===null||!a||(k===0&&!(c.local===true&&a.type==='lead-pick'))||match.players?.[k]?.ai||pendingAt(room,k)||guestAt(room,k)?.leaving)continue
   try{
-   const a=JSON.parse(c.action)
-   if(applied&&(!ending||a?.type!=='ready'||match.s!==round||match.join))continue
+   const sameDraw=drawId!=null&&a.type==='lead-pick'&&a.drawId===drawId&&match.leadSelection?.drawId===drawId
+   if(c.rev!==base&&!sameDraw)continue
+   if(applied&&!sameDraw&&(!ending||a.type!=='ready'||match.s!==round||match.join))continue
    if(model.apply(match,k,a)){
     applied=true
-    if(!ending||a.type!=='ready')break
+    if(!sameDraw&&(!ending||a.type!=='ready'))break
    }
   }catch{}
  }

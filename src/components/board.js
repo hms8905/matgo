@@ -1,0 +1,74 @@
+// Shared board markup and renderer. Only the current player's hand is accepted.
+function mountGameBoard(root){root.innerHTML=`
+ <div class="seat opponent"><div id="ai" class="score"></div><div id="backs" class="backrow"></div><div id="ai-piles" class="piles" tabindex="0" role="button" aria-label="상대가 획득한 패 자세히 보기"></div></div>
+ <div class="play-area">
+  <div class="deck-wrap"><div id="deck" class="deck" aria-label="뒤집을 패"></div><span id="deck-count"></span></div>
+  <div id="field" class="field row" aria-label="바닥패"></div>
+  <div class="discard-note"><span id="log"></span></div>
+  <div id="status" role="status"></div>
+  <div id="buttons"></div>
+  <div id="special-effect" class="special-effect" hidden aria-live="polite"></div>
+ </div>
+ <div class="seat player"><div id="hand" class="hand row" aria-label="내 손패"></div><div id="me" class="score"></div><div id="me-piles" class="piles" tabindex="0" role="button" aria-label="내가 획득한 패 자세히 보기"></div></div>
+`}
+function createBoardUI({e,art,getSkin,getRules}){
+ const $=id=>document.getElementById(id)
+ const describe=c=>c.m?c.m+'월 '+c.k:'조커 '+(Number(getRules().jokerPip)||2)+'피'
+ const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+ const compact=()=>window.matchMedia('(max-width: 900px), (max-height: 640px) and (max-width: 1200px)').matches
+ // Fit the actual visible card count within its allocated rectangle. This
+ // also handles late-game fields, two-card choices, and rotation.
+ function fitCards(){
+  for(const id of ['hand','field']){
+   const el=$(id)
+   if(!compact()){el.style.removeProperty('--fit-card');continue}
+   const css=getComputedStyle(el)
+   const w=el.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)-2
+   const h=el.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom)-3
+   const n=el.querySelectorAll('.card').length||1
+   const gap=parseFloat(css.columnGap)||0, rowGap=parseFloat(css.rowGap)||0
+   let best=0
+   const cap=id==='hand'?66:60
+   for(let cols=1;cols<=n;cols++){
+    const rows=Math.ceil(n/cols)
+    const maxW=(w-(cols-1)*gap)/cols, maxH=(h-(rows-1)*rowGap)/rows/1.5
+    best=Math.max(best,Math.min(maxW,maxH,cap))
+   }
+   el.style.setProperty('--fit-card',Math.max(8,Math.floor(best))+'px')
+  }
+ }
+ function card(c,playable=false,lit=false,kind=null){
+  c={...e.cards[c.id],k:c.id===32&&c.k==='쌍피'?'쌍피':e.cards[c.id]?.k};if(!Number.isInteger(c.id))return ''
+  const tag=playable?'button':'span'
+  return `<${tag} class="card ${c.m&&getSkin()==='classic'?'classic-card ':''}${lit?'match':''}${kind?' special-ready '+kind+'-ready':''}" data-id="${c.id}" data-motion-id="${c.id}" aria-label="${describe(c)}${kind?(kind==='bomb'?' 폭탄 가능':' 흔들기 가능'):''}" title="${describe(c)}${kind?(kind==='bomb'?' · 폭탄 가능':' · 흔들기 가능'):''}" ${kind?'aria-haspopup="dialog"':''}><img src="${art(c)}" alt="" draggable="false"><span class="label">${describe(c)}</span>${kind?'<span class="special-chip">'+(kind==='bomb'?'폭탄':'흔들기')+'</span>':''}${c.id===32&&c.k==='쌍피'?'<span class="gukjin-chip">쌍피</span>':''}</${tag}>`
+ }
+ const category=c=>c.k==='광'?0:c.k==='새'||c.k==='열끗'?1:['피','쌍피','조커'].includes(c.k)?3:2
+ function piles(cards,counts){
+  return ['광','열끗','띠','피'].map((name,i)=>{
+   const group=cards.filter(c=>category(c)===i)
+   return `<div class="pile"><span>${name}<b>${Number(counts[i])||0}</b></span><div class="pile-cards">${group.map(c=>card(c)).join('')}</div></div>`
+  }).join('')
+ }
+
+ function render(v,{names=['나','상대'],difficulty=null,locked=false,onReport=()=>{}}={}){
+  const i=v.seat,j=1-i,mine=!locked&&v.actor===i&&v.phase==='play',pick=!locked&&v.actor===i&&v.phase==='pick'
+  for(const [k,side] of [[i,'me'],[j,'ai']]){
+   const a=e.score(v.won[k],v.rules),name=escape(names[k])
+   $(side).innerHTML=`<strong title="${name}">${name}${k===j&&difficulty!==null?' <small class="difficulty-label">'+['하수','중수','고수'][difficulty]+'</small>':''}</strong><button type="button" class="wallet" aria-label="${name} 포인트 ${Number(v.balance[k])||0}P, 결산 내역 열기"><span>포인트</span><b>${Number(v.balance[k])||0}<small>P</small></b></button><span class="stats">${(Number(v.handCounts[k])||0)+(Number(v.credits[k])||0)}장 남음</span><div class="round-score"><span>이번 판</span><b><span class="go">${v.go[k]?(Number(v.go[k])||0)+'고 ':''}${v.shakes?.[k]?.length?'×'+2**v.shakes[k].length:''}</span>${Number(a.total)||0}점</b></div>`
+   $(side).querySelector('.wallet').onclick=onReport
+   $(side+'-piles').innerHTML=piles(v.won[k],[a.g,a.t,a.r,a.p])
+  }
+  $('backs').innerHTML='<i></i>'.repeat(v.handCounts[j])+'<i class="bomb-back" title="폭탄패">폭</i>'.repeat(v.credits[j])
+  $('deck-count').textContent=v.deckCount+'장';$('deck').classList.toggle('empty',!v.deckCount)
+  const sorted=a=>a.slice().sort((a,b)=>a.id-b.id),actions=mine?v.actions:[],byMonth=new Map(actions.filter(a=>a.month&&['shake','bomb'].includes(a.type)).map(a=>[a.month,a.type])),groups=new Map()
+  for(const c of sorted(v.field)){if(!groups.has(c.m))groups.set(c.m,[]);groups.get(c.m).push(c)}
+  $('field').innerHTML=[...groups.values()].map(group=>{
+   const m=Number(group[0].m),owner=v.ppukOwners?.[m],stack=group.length===3&&owner!==undefined,ownerLabel=owner===-1?'바닥 뻑':owner===i?'내 뻑':escape(names[j])+' 뻑',extras=v.ppukBonuses?.[m]||[]
+   return '<div class="field-group'+(stack?' ppuk-stack':'')+'"'+(stack?' title="'+m+'월 '+ownerLabel+' 3장"':'')+'>'+[...group,...extras].map(c=>{const ok=pick&&v.pending?.a.some(x=>x.id===c.id);return card(c,ok,ok)}).join('')+(stack?'<span class="ppuk-marker">'+ownerLabel+'</span>':'')+'</div>'
+  }).join('')+(v.pending?'<div class="field-group">'+card(v.pending.c,false,true)+'</div>':'')
+  $('hand').innerHTML=sorted(v.hand).map(c=>card(c,mine,mine&&(!c.m||v.field.some(f=>f.m===c.m)),byMonth.get(c.m))).join('')+Array.from({length:v.credits[i]},()=>mine?'<button type="button" class="card bomb-card" data-bomb-draw aria-label="폭탄패 사용, 덱에서 한 장 뒤집기"><b>폭탄패</b><small>뒤집기</small></button>':'<span class="card bomb-card"><b>폭탄패</b></span>').join('')
+  fitCards()
+  return {mine,pick,actions}
+ }
+ return {render,card,fitCards}
+}

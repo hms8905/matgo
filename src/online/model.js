@@ -1,38 +1,35 @@
 // Shared offline rule engine, with a private authoritative copy in the host tab.
 // Guest snapshots contain only public information and that guest's own hand.
 function onlineModel(e){
+ const policy=(typeof pointPolicy==='function'?pointPolicy:require('../core/settlement.js'))()
+ const contract=(typeof matchContract==='function'?matchContract:require('../core/match-view.js'))(e)
  const copy=x=>JSON.parse(JSON.stringify(x))
  const isInt=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
  function create(rules,now=Date.now()){
   const s=e.deal(e.options(rules),Math.floor(Math.random()*2));s.online=true
-  const m={s,rev:0,round:1,balance:[100,100],count:[0,0,0],ready:[false,false],bonusCount:0,settled:false,deadline:now+30000,carry:0}
+  const m={s,rev:0,round:1,balance:[100,100],count:[0,0,0],rows:[],ready:[false,false],bonusCount:0,settled:false,deadline:now+30000,carry:0}
   settle(m);return m
  }
+ function addEntry(m,row){m.balance=row.after;m.rows??=[];m.rows.unshift(row);m.rows.splice(30)}
  function settle(m){
   const s=m.s
   for(const b of (s.bonuses||[]).slice(m.bonusCount)){
-   transfer(m,b.i,b.points)
-   m.bonusCount++
+   if(m.balance.includes(0))break
+   addEntry(m,policy.entry(s,m.balance,b.i,m.count.reduce((a,b)=>a+b)+1,'bonus',b));m.bonusCount++
   }
-  if(m.balance.includes(0)&&s.phase!=='end'){
-   s.phase='end';s.winner=m.balance[0]?0:1;s.result='포인트 소진';s.settlement=null
-  }
+  if(m.balance.includes(0)&&!m.settled&&s.settlement?.label!=='기권'){s.phase='end';s.winner=m.balance[0]?0:1;s.result='포인트 소진';s.settlement=null}
   if(s.phase==='end'&&!m.settled){
-   if(s.winner===0||s.winner===1) transfer(m,s.winner,s.settlement?.points||0)
-   m.count[s.winner??2]++;m.settled=true
-   m.carry=s.winner==null&&s.rules.nagari?(s.rules.nagariChain?Math.min(30,(s.carry||0)+1):1):0
+   const winner=s.winner??2
+   addEntry(m,policy.entry(s,m.balance,winner,m.count.reduce((a,b)=>a+b)+1))
+   m.count[winner]++;m.settled=true;m.carry=policy.carry(s)
   }
  }
- function transfer(m,w,n){
-  if((w!==0&&w!==1)||!Number.isFinite(n)||n<0)return
-  const x=Math.min(m.balance[1-w],Math.floor(n));m.balance[w]+=x;m.balance[1-w]-=x
- }
- function actor(s){return s.phase==='total'?s.totalOwner:s.turn}
+ const actor=contract.actor
  function result(m,seat){
   const s=m.s
   if(s.phase!=='end') return ''
   if(s.winner==null)return '나가리 · 무승부'
-  return (s.winner===seat?'내 승리':'상대 승리')+(s.settlement?' · '+s.settlement.points+'점':'')
+  return (s.winner===seat?'내 승리':'상대 승리')+(s.settlement?' · '+s.settlement.points+'점':'')+(s.settlement?.label==='기권'?' · 기권':'')
  }
  // Keep public motion events separate from authoritative game state. Only cards
  // that have been played, drawn into public zones, or deliberately shaken are revealed.
@@ -51,7 +48,7 @@ function onlineModel(e){
    if(from&&from!==to&&to!=='deck')moves.push({id,from,to})
   }
   return {kind,seat,moves,reveal:copy(reveal),events:copy((s.events||[]).slice(eventStart)),
-   board:copy({hands:s.hand,field:s.field,won:s.won,credits:s.credits||[0,0],deckCount:s.d.length,go:s.go,ppukOwners:s.ppukOwners||{},ppukBonuses:s.ppukBonuses||{},pending:s.phase==='pick'?{c:s.pending.c,a:s.pending.a}:null})}
+   board:copy({hands:s.hand,field:s.field,won:s.won,shakes:s.shakes||[[],[]],credits:s.credits||[0,0],deckCount:s.d.length,go:s.go,ppukOwners:s.ppukOwners||{},ppukBonuses:s.ppukBonuses||{},pending:s.phase==='pick'?{c:s.pending.c,a:s.pending.a}:null})}
  }
  function viewMotion(m,seat){
   if(!m.motion)return null
@@ -63,9 +60,8 @@ function onlineModel(e){
   })}
  }
  function snapshot(m,seat){
-  const s=m.s,can=actor(s)===seat
-  const actions=s.phase==='play'&&can?e.special(s):[]
-  return {rev:m.rev,round:m.round,phase:s.phase,actor:actor(s),seat,hand:s.hand[seat],field:s.field,won:s.won,handCounts:s.hand.map(a=>a.length),credits:s.credits||[0,0],deckCount:s.d.length,go:s.go,rules:s.rules,carry:s.carry,balance:m.balance,count:m.count,ready:m.ready,settled:m.settled,deadline:m.deadline,ppukOwners:s.ppukOwners||{},ppukBonuses:s.ppukBonuses||{},pending:s.phase==='pick'?{c:s.pending.c,a:s.pending.a}:null,actions,event:(s.events||[]).at(-1)||'',result:result(m,seat),winner:s.phase==='end'?(s.winner??null):null,matchOver:m.balance.includes(0),motion:viewMotion(m,seat)}
+  const s=m.s
+  return {...contract.board(s,seat),rev:m.rev,round:m.round,balance:m.balance,count:m.count,rows:m.rows||[],ready:m.ready,settled:m.settled,deadline:m.deadline,result:result(m,seat),winner:s.phase==='end'?(s.winner??null):null,matchOver:m.balance.includes(0),motion:viewMotion(m,seat)}
  }
  function apply(m,seat,a,now=Date.now()){
   const s=m.s
@@ -75,32 +71,16 @@ function onlineModel(e){
    m.motion=null;m.ready[seat]=true
    if(m.ready.every(Boolean)){
     const reset=m.balance.includes(0), starter=reset?Math.floor(Math.random()*2):s.rules.leadMode===2?Math.floor(Math.random()*2):s.rules.leadMode===1?1-s.starter:s.winner??s.starter
-    if(reset){m.balance=[100,100];m.carry=0;m.count=[0,0,0];m.round=0}
+    if(reset){m.balance=[100,100];m.carry=0;m.round=0}
     m.s=e.deal(s.rules,starter,m.carry);m.s.online=true;m.round++;m.ready=[false,false];m.bonusCount=0;m.settled=false
    }
   }else if(a.type==='leave'){
    if(s.phase==='end')return false
-   m.motion=null;s.phase='end';s.winner=1-seat;s.settlement=null;s.result='기권';transfer(m,1-seat,m.balance[seat])
+   m.motion=null;s.phase='end';s.winner=1-seat;s.settlement=null;s.result='기권';s.settlement={base:m.balance[seat],points:m.balance[seat],multipliers:[],label:'기권'}
   }else{
-   if(actor(s)!==seat||s.phase==='end')return false
-   let x
-   if(s.phase==='play'){
-    if(a.type==='card')x=s.hand[seat].find(c=>c.id===a.id)
-    else if(['bomb','shake','bomb-draw'].includes(a.type)){
-     if(!e.special(s).some(v=>v.type===a.type&&v.month===a.month))return false
-     if(a.type==='shake'&&!s.hand[seat].some(c=>c.id===a.cardId&&c.m===a.month))return false
-     x={type:a.type,month:a.month,cardId:a.cardId}
-    }else return false
-    if(!x)return false
-   }else if(s.phase==='pick'){
-    if(a.type!=='pick')return false;x=s.pending.a.find(c=>c.id===a.id);if(!x)return false
-   }else if(s.phase==='go'){
-    if(!['go','stop'].includes(a.type))return false;x=a.type
-   }else if(s.phase==='total'){
-    if(!['total-stop','total-continue'].includes(a.type))return false;x=a.type
-   }else if(s.phase==='gukjin'){
-    if(!['gukjin-pip','gukjin-animal'].includes(a.type))return false;x=a.type
-   }else return false
+   const resolved=contract.resolve(s,seat,a)
+   if(!resolved.ok||s.phase==='draw')return false
+   const x=resolved.x
    const phase=s.phase,shots=[],eventStart=phase==='play'?0:(s.events||[]).length
    const reveal=a.type==='shake'?s.hand[seat].filter(c=>c.m===a.month):[]
    let before=locations(s)
@@ -126,7 +106,7 @@ function onlineModel(e){
   return apply(m,seat,a,now)
  }
  function restore(raw){
-  const m=copy(raw),s=m.s
+  const m=copy(raw),s=m.s;m.rows??=[]
   // JSON persistence loses object identity. Restore links used by the engine.
   const all=[...s.hand.flat(),...s.field,...s.won.flat(),...s.d,...Object.values(s.ppukBonuses||{}).flat(),...(s.drawBonuses||[])]
   const byId=new Map(all.map(c=>[c.id,c]))

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs')
-const make=Function(fs.readFileSync(__dirname+'/../src/ledger.js','utf8')+';return createLedger')()
+const make=require('../src/ledger.js')
 let storage={getItem(){return this.val},setItem(k,v){this.val=v}}
 let l=make(storage)
 function end(winner,points,factors=[],base=points){

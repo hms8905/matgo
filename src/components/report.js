@@ -1,0 +1,51 @@
+function pointReport(){
+ const $=id=>document.getElementById(id)
+ const signed=n=>(n>0?'+':'')+n+'P'
+ function showPointReport({row=null,mine,count,rows,other="상대",saved=true,next=null,nextLabel="다음 판",reset=null}){
+  const panel=$('history'),box=$('box')
+  panel.replaceChildren();panel.classList.add('statement')
+  function add(tag,str,cls=''){
+   const el=document.createElement(tag);el.className=cls;el.textContent=str;panel.append(el);return el
+  }
+  function showBalances(before,after){
+   const bal=add('div','','settlement-balances')
+   for(const [label,prev,next] of [['나',before,after],[other,before===null?null:200-before,200-after]]){
+    const item=document.createElement('div'),name=document.createElement('span'),value=document.createElement('strong')
+    name.textContent=label+' 보유 포인트';value.textContent=next+'P'
+    item.append(name,value)
+    if(prev!==null){const diff=document.createElement('small');diff.textContent=prev+'P → '+next+'P';item.append(diff)}
+    bal.append(item)
+   }
+  }
+  const names=['승리','패배','무승부']
+  if(row){
+   add('h2',row.n+'판 · '+names[row.winner])
+   add('div',signed(row.delta),'change outcome'+row.winner)
+   add('p',row.line)
+   if(row.capped)add('p','남은 포인트까지만 정산했어요.')
+   showBalances(row.before,row.after)
+  }else{
+   add('h2','포인트 내역')
+   showBalances(null,mine)
+  }
+  if((mine===0||mine===200))add('h3',(mine?'내가':other+'가')+' 200P를 모아 최종 승리!')
+  add('p',count[0]+'승 '+count[1]+'패 '+count[2]+'무'+' · 최종 점수 1점당 1P')
+  if(!saved)add('p','현재 창에서만 기록됩니다.')
+  if(next)add('button',nextLabel,'continue').onclick=()=>{box.close();next()}
+  add('h3','최근 결산 30건')
+  if(!rows.length)add('p','첫 판을 마치면 결과가 여기에 남아요.')
+  for(const r of rows){
+   const d=add('details',''),label=document.createElement('summary')
+   label.textContent=r.n+'판  '+(r.kind==='bonus'?'특수 보상':names[r.winner])+'  '+signed(r.delta)+'   ·   내 잔액 '+r.after+'P'
+   const info=document.createElement('p');info.textContent=r.line+(r.capped?' · 잔액 한도 적용':'')
+   d.append(label,info)
+  }
+  if(reset&&!row&&rows.length)add('button','전적과 포인트 초기화','reset').onclick=()=>{
+   if(confirm('모든 전적을 지우고 양쪽 모두 100P로 초기화할까요?')){reset()}
+  }
+  if(!box.open)box.showModal()
+  box.scrollTop=0
+ }
+
+ return showPointReport
+}

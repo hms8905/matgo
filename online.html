@@ -9,8 +9,19 @@
 </head>
 <body class="online-page">
 <main class="online-shell">
-<header><div class="brand"><span>☾</span><div><h1>달빛맞고 <small>온라인</small></h1><small>실시간 1:1 친선 대전</small></div></div><nav><button id="guide" aria-pressed="false">패 표시</button><button id="sound" aria-pressed="true">효과음 켜짐</button><a class="online-back" href="index.html?v=20">싱글 플레이</a></nav></header>
-<section id="lobby" class="online-panel">
+<header><div class="brand"><span>☾</span><div><h1>달빛맞고 <small>온라인</small></h1><small>실시간 1:1 친선 대전</small></div></div><nav><button id="guide" aria-pressed="false" hidden>패 표시</button><button id="sound" aria-pressed="true" hidden>효과음 켜짐</button><a class="online-back" href="index.html?v=20">싱글 플레이</a></nav></header>
+<section id="maintenance" class="online-panel waiting-panel" aria-labelledby="maintenance-title">
+ <img src="assets/expressions/worried.webp" alt="">
+ <div>
+  <p class="eyebrow">서비스 점검</p>
+  <h2 id="maintenance-title">온라인 대전 점검 중</h2>
+  <p>현재 온라인 대전 기능을 일시적으로 점검하고 있습니다.</p>
+  <p>맞고, 3인·4인 고스톱의 싱글 플레이는 정상적으로 이용하실 수 있습니다.</p>
+  <p>이용에 불편을 드려 죄송합니다.</p>
+  <a class="online-back" href="index.html?v=26">싱글 플레이로 돌아가기</a>
+ </div>
+</section>
+<section id="lobby" class="online-panel" hidden>
  <div class="online-hero"><div><p class="eyebrow">ONLINE MATCH</p><h2>오늘의 상대를<br>만나보세요.</h2><p>닉네임만 입력하면 바로 대전을 시작할 수 있어요.</p></div><img src="assets/expressions/neutral.webp" alt=""></div>
  <div class="lobby-controls">
   <label for="nickname">닉네임</label><input id="nickname" maxlength="20" placeholder="닉네임 입력" autocomplete="nickname">
@@ -32,7 +43,7 @@
 <section id="match" class="online-game" hidden>
  <article><aside id="online-side"><div class="online-side-info"><span id="match-round"></span><span id="match-code"></span><strong id="timer" aria-live="off"></strong><button id="record">포인트 내역</button><button id="exit">나가기</button></div></aside><section id="game-board" class="table" aria-label="맞고 경기"></section></article>
 </section>
-<p id="notice" class="online-notice" role="status">Firebase에 연결 중입니다…</p>
+<p id="notice" class="online-notice" role="status" hidden>Firebase에 연결 중입니다…</p>
 </main>
 <dialog id="special-choice" aria-labelledby="special-title" aria-describedby="special-desc"></dialog>
 <dialog id="four-join" class="four-join" aria-labelledby="four-join-title"><h2 id="four-join-title">4인 고스톱 · 참가 여부</h2><div id="four-join-body"></div><div id="four-join-actions" class="four-join-actions"></div></dialog>
@@ -54,5 +65,15 @@
 <script src="src/core/four-table.js?v=25"></script>
 <script src="src/online/model.js?v=26"></script>
 <script>if(location.protocol==='file:')document.getElementById('notice').textContent='온라인 대전은 웹 주소(HTTPS 또는 localhost)로 열어주세요. 싱글 플레이는 계속 오프라인으로 이용할 수 있습니다.'</script>
-<script type="module" src="src/online/main.js?v=26"></script>
+<script type="module">
+ // Firebase 규칙 게시 및 접속 검증 후 false로 변경하면 온라인 대전 재개.
+ const ONLINE_MAINTENANCE = true;
+ if (!ONLINE_MAINTENANCE) {
+  document.getElementById('maintenance').hidden = true;
+  for (const id of ['lobby', 'notice', 'guide', 'sound']) document.getElementById(id).hidden = false;
+  import('./src/online/main.js?v=26').catch(() => {
+   document.getElementById('notice').textContent = '온라인 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.';
+  });
+ }
+</script>
 </body></html>

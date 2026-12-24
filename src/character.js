@@ -195,7 +195,22 @@ Object.assign(characterProfiles,{
  close:['마지막까지 재밌게 가 보자.','이 정도 접전이면 밤이 짧겠네.']
  }}
 })
+
+// Mira is a youthful adult original character with her own dialogue.
+characterProfiles.bubbly={label:'발랄하고 순수한',lines:Object.fromEntries(Object.keys(reactionMoods).map(k=>[k,({
+start:['안녕하세요! 오늘은 다 같이 즐겨요!','저도 한 판 끼워 주세요!'],
+think:['으음, 어떤 패가 좋을까요?','잠깐만요! 생각하고 있어요.'],
+ownGo:['한 번 더 해볼래요! 고!','저도 용기 내서 고!'],
+otherGo:['우와, 고라니! 멋져요.','앗, 저도 분발할게요!'],
+ownBomb:['와아! 폭탄 성공이에요!','네 장이나 얻었어요!'],
+ownPpuk:['앗… 뻑이라니요!','아이고, 다음엔 꼭!'],
+win:['우와! 제가 이겼어요!','헤헤, 오늘은 제 날인가 봐요!'],
+lose:['으앙, 다음엔 이기고 말 거예요!','축하해요! 한 판 더 해요.'],
+draw:['다음 판에 다시 만나요!','이번엔 무승부네요!']
+}[k]||characterProfiles.gentle.lines[k])]))}
+
 const characterCatalog={
+ mira:{name:'미라 벨',short:'미라',defaultProfile:'bubbly',profiles:['bubbly','gentle','playful'],art:Object.fromEntries(Object.keys(characterMoods).map(k=>[k,'assets/characters/mira/'+k+'.webp']))},
  yuna:{name:'유나 녹스',short:'유나',defaultProfile:'playful',profiles:['playful','gentle','tsundere'],art:{neutral:'assets/expressions/neutral.webp',focus:'assets/expressions/focus.webp',smug:'assets/expressions/smug.webp',happy:'assets/expressions/happy.webp',surprise:'assets/expressions/surprise.webp',worried:'assets/expressions/worried.webp',pout:'assets/expressions/pout.webp'}},
  kai:{name:'카이 루멘',short:'카이',defaultProfile:'calm',profiles:['calm','bold','witty'],art:{neutral:'assets/characters/kai/neutral.webp',focus:'assets/characters/kai/focus.webp',smug:'assets/characters/kai/smug.webp',happy:'assets/characters/kai/happy.webp',surprise:'assets/characters/kai/surprise.webp',worried:'assets/characters/kai/worried.webp',pout:'assets/characters/kai/pout.webp'}}
 }

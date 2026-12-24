@@ -23,16 +23,17 @@ function engine(playerCount=2){
   let total=[0,0,0,a.some(c=>c.m===12&&c.k==='광')?2:3,4,15][g]+Math.max(0,t-4)+Math.max(0,n-4)+Math.max(0,p-9)+(b===3&&r.godori?5:0)+3*ribbons.filter((x,i)=>x===3&&r[['red','blue','grass'][i]]).length
   return {total,g,t,r:n,p}
  }
- function deal(raw,starter=0,carry=0){
+ function deal(raw,starter=0,carry=0,prepared=null){
   const rules=options(raw)
   let d=cards.slice(0,48+rules.jokerCount)
   for(let i=d.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
   let field=[],initial=[]
   while(field.length<(three?6:8)){const c=d.shift();(c.m?field:initial).push(c)}
   let hand=array(()=>d.splice(0,three?7:10))
+  if(prepared){if(!three)throw Error("3-seat prepared deal required");({field,initial,hand,d}=prepared)}
   const totals=a=>Array.from({length:12},(_,i)=>i+1).filter(m=>a.filter(c=>c.m===m).length===4)
   const ft=totals(field),ht=hand.map(totals)
-  if((three&&(ft.length||ht.filter(a=>a.length).length>1))||!rules.totalMode&&(ft.length||ht.some(a=>a.length)))return deal(rules,starter,carry)
+  if((three&&(ft.length||ht.filter(a=>a.length).length>1))||!rules.totalMode&&(ft.length||ht.some(a=>a.length))){if(prepared)throw Error("invalid prepared deal");return deal(rules,starter,carry)}
   const s={rules,field,hand,d,won:array(i=>i===starter?initial:[]),go:array(()=>0),last:array(()=>rules.target-1),turn:starter,starter,carry:rules.nagari?carry:0,phase:'play',pending:null,played:null,ppukOwners:{},ppukBonuses:{},shakes:array(()=>[]),bombs:array(()=>[]),credits:array(()=>0),turns:array(()=>0),ppuks:array(()=>0),streak:array(()=>0),bonuses:[],totalMultiplier:array(()=>0),gukjinChosen:false,log:[],events:[],result:''}
   if(rules.ppuk)for(let m=1;m<=12;m++)if(field.filter(c=>c.m===m).length===3)s.ppukOwners[m]=-1
   if(rules.totalMode){

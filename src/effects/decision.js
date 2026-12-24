@@ -1,6 +1,6 @@
 // A declaration is only shown for an actual GO/STOP decision, not an ordinary win.
 function decisionNotice(type,actor,seat,names,go,points){
- if(!['go','stop'].includes(type)||![0,1].includes(actor))return null
+ if(!['go','stop'].includes(type)||!Number.isInteger(actor)||actor<0||actor>=names.length)return null
  return {type,who:actor===seat?'나':names[actor]||'상대',count:type==='go'?Number(go[actor])||1:0,points:Number(points)||0,own:actor===seat}
 }
 function createDecisionEffect(element,duration=1450){

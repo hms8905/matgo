@@ -330,3 +330,18 @@ aside[data-character=kai] .avatar-dot{background:#a4d9eb;box-shadow:0 0 12px #8b
 }
 @media(max-width:450px){header{height:auto;min-height:36px;flex-wrap:wrap}nav{flex-wrap:wrap;gap:3px}nav button,.online-link{padding:3px 5px;font-size:10px;min-height:25px}.brand h1{font-size:16px}.gostop-mode .opponent-row .pile>span{font-size:8px}}
 #online-link[hidden],#single-personality[hidden]{display:none!important}
+#four-link{background:#375c48;border-color:#a0c4a2}
+.four-balances{grid-template-columns:repeat(4,minmax(0,1fr))}
+.four-balances strong{font-size:18px}
+#four-choice{width:min(680px,95vw)}
+#four-choice .row{padding:8px;gap:6px}
+#four-choice .card{width:clamp(30px,9vw,62px)}
+#four-summary{display:block;color:#ffe7ae;font-size:12px}
+#four-summary[hidden]{display:none}
+.spectator-hand{color:#d2e6ce;padding:10px;text-align:center}
+aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a8e5c5aa}
+@media(max-width:900px){#four-summary{font-size:10px}.four-mode .character-info{gap:0}.four-mode .character-info p{-webkit-line-clamp:1}.four-mode .character-info h2{font-size:12px}.four-balances strong{font-size:15px}}
+@media(max-width:450px){header{height:auto;min-height:36px}nav{justify-content:flex-start;flex-wrap:wrap}}
+.four-mode .opponent-row #four-summary{grid-column:1/-1;line-height:1.15;text-align:center;padding:4px 6px;background:#102e29;border-radius:5px}
+
+#skip-spectator{padding:2px 8px;min-height:24px;font-size:12px;margin-left:5px;background:#785132;border-color:#e4bf82;color:#fff2cb}

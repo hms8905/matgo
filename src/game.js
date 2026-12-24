@@ -39,13 +39,15 @@ async function game(){
  }catch{}
  const describe=c=>c.m?c.m+'월 '+c.k:'조커 '+rules.jokerPip+'피'
  const points=a=>score(a,rules)
- let s,timer,labels=false,drawDelay=620
+ let s,timer,labels=false,drawDelay=620,decisionBusy=false
+ const decision=createDecisionEffect($('decision-effect'))
  let storage
  try{storage=window.localStorage}catch{}
  const ledger=createLedger(storage)
  const tally=()=>{const [w,l,d]=ledger.data.count;return w+'승 '+l+'패 '+d+'무'}
  const showPointReport=pointReport()
  function report(row){
+  if(decisionBusy)return
   clearTimeout(timer)
   showPointReport({row,mine:ledger.data.mine,count:ledger.data.count,rows:ledger.data.rows,other:'유나',saved:ledger.saved,next:s.phase==='end'?start:null,nextLabel:ledger.over()?'100P로 다시 대결':'다음 판',reset:()=>{ledger.reset();render();report()}})
  }
@@ -56,12 +58,13 @@ async function game(){
  const coreAct=(s,x)=>{const r=contract.resolve(s,contract.actor(s),contract.action(s,x));if(r.ok)act(s,r.x)}
  function render(){
   clearTimeout(timer)
-  const {mine,pick,actions}=board.render({...contract.board(s,0),balance:[ledger.data.mine,200-ledger.data.mine]},{names:title,difficulty:rules.difficulty,onReport:()=>report()})
+  const {mine,pick,actions}=board.render({...contract.board(s,0),balance:[ledger.data.mine,200-ledger.data.mine]},{names:title,difficulty:rules.difficulty,locked:decisionBusy,onReport:()=>report()})
   const last=s.log.at(-1)||'',ruleEvent=s.events.at(-1)||''
   $('log').textContent=ruleEvent|| (last.includes('획득')?last.split(' · ').at(-1):'')
   $('buttons').replaceChildren()
   $('status').textContent=s.result||(s.phase==='total'?'총통 · 계속할까요?':s.phase==='gukjin'?'국진패 용도를 선택하세요':pick?'맞출 바닥패를 선택하세요':s.phase==='draw'?'패를 뒤집습니다':s.turn?'유나 차례':s.phase==='go'?'고를 부를까요?':'내 차례')+(s.phase!=='end'&&s.carry?' · 나가리 ×'+2**s.carry:'')+(s.phase!=='end'&&ruleEvent?' · '+ruleEvent.split(' · ')[0]:'')
   $('record').textContent=tally()+' · 포인트 내역 ›'
+  if(decisionBusy){$('status').textContent='고 · 스톱 선언';fitCards();return}
   if(s.phase==='end'){
    $('buttons').innerHTML='<button id="again">한 판 더</button>';if(ledger.over())$('again').textContent='100P로 다시 대결';$('again').onclick=start;fitCards();return
   }
@@ -133,7 +136,7 @@ async function game(){
   express(key)
  }
  function move(x){
-  if(s.phase==='end')return
+  if(s.phase==='end'||decisionBusy)return
   clearEffect()
   if(x?.type){
    if(!special(s).some(a=>a.type===x.type&&a.month===x.month))return
@@ -176,6 +179,15 @@ async function game(){
   if(s.phase==='end'||events.length||s.phase!=='draw'){
    if(!(phase==='draw'&&!events.length&&!turnGain&&oldEvents.some(t=>/폭탄|흔들기/.test(t))&&s.phase==='play'))reactAfter(i,phase,x,events,turnGain)
   }
+  if(phase==='go'&&(x==='go'||x==='stop')){
+   const current=s
+   decisionBusy=true;render()
+   decision.show(decisionNotice(x,i,0,title,s.go,points(s.won[i]).total)).then(()=>{
+    if(s!==current||!decisionBusy)return
+    decisionBusy=false;render();if(entry)report(entry)
+   })
+   return
+  }
   render()
   if(entry)report(entry)
   if(played){
@@ -193,7 +205,7 @@ async function game(){
   return s.phase==='end'?ledger.record(s):undefined
  }
  function start(){
-  ledger.restart()
+  decisionBusy=false;decision.cancel();ledger.restart()
   clearTimeout(timer);flights.cancel();clearEffect();picker.cancel()
   let starter=rules.leadMode===2?Math.floor(Math.random()*2):rules.leadMode===1?(ledger.data.starter===null?Math.floor(Math.random()*2):1-ledger.data.starter):(ledger.data.leader??Math.floor(Math.random()*2))
   s=deal(rules,starter,ledger.data.carry);
@@ -221,7 +233,7 @@ async function game(){
  $('new').onclick=()=>{unlockAudio();start()}
  const settings=$('settings'),form=$('rule-form');mountRuleSettings($('shared-rule-fields'))
  function fillSettings(values){fillRuleSettings(form,values)}
- $('settings-open').onclick=()=>{fillSettings(rules);$('personality').value=personality;$('card-skin').value=cardSkin;clearTimeout(timer);settings.showModal()}
+ $('settings-open').onclick=()=>{if(decisionBusy)return;fillSettings(rules);$('personality').value=personality;$('card-skin').value=cardSkin;clearTimeout(timer);settings.showModal()}
  $('settings-close').onclick=()=>settings.close()
  $('gallery-open').onclick=()=>{
   settings.close()
@@ -240,7 +252,7 @@ async function game(){
   settings.close();start()
  }
  settings.addEventListener('close',()=>render())
- $('rules-open').onclick=()=>{
+ $('rules-open').onclick=()=>{if(decisionBusy)return;
   $('history').innerHTML='<h3>규칙과 조작법</h3>'+[...$('rules').querySelectorAll('p')].map(p=>p.outerHTML).join('')
   $('box').showModal()
  }
@@ -249,6 +261,7 @@ async function game(){
  window.addEventListener('resize',fitCards)
  
  for(const [id,i] of [['ai-piles',1],['me-piles',0]])$(id).onclick=()=>{
+  if(decisionBusy)return
   $('history').innerHTML='<h3>'+title[i]+'의 먹은 패</h3><div class="row">'+(s.won[i].map(c=>card(c)).join('')||'아직 없어요')+'</div>'
   $('box').showModal()
  }

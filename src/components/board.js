@@ -7,6 +7,7 @@ function mountGameBoard(root){root.innerHTML=`
   <div class="discard-note"><span id="log"></span></div>
   <div id="status" role="status"></div>
   <div id="buttons"></div>
+  <div id="decision-effect" class="decision-effect" hidden role="status" aria-live="polite" aria-atomic="true"></div>
   <div id="special-effect" class="special-effect" hidden aria-live="polite"></div>
  </div>
  <div class="seat player"><div id="hand" class="hand row" aria-label="내 손패"></div><div id="me" class="score"></div><div id="me-piles" class="piles" tabindex="0" role="button" aria-label="내가 획득한 패 자세히 보기"></div></div>
@@ -54,7 +55,7 @@ function createBoardUI({e,art,getSkin,getRules}){
   const i=v.seat,j=1-i,mine=!locked&&v.actor===i&&v.phase==='play',pick=!locked&&v.actor===i&&v.phase==='pick'
   for(const [k,side] of [[i,'me'],[j,'ai']]){
    const a=e.score(v.won[k],v.rules),name=escape(names[k])
-   $(side).innerHTML=`<strong title="${name}">${name}${k===j&&difficulty!==null?' <small class="difficulty-label">'+['하수','중수','고수'][difficulty]+'</small>':''}</strong><button type="button" class="wallet" aria-label="${name} 포인트 ${Number(v.balance[k])||0}P, 결산 내역 열기"><span>포인트</span><b>${Number(v.balance[k])||0}<small>P</small></b></button><span class="stats">${(Number(v.handCounts[k])||0)+(Number(v.credits[k])||0)}장 남음</span><div class="round-score"><span>이번 판</span><b><span class="go">${v.go[k]?(Number(v.go[k])||0)+'고 ':''}${v.shakes?.[k]?.length?'×'+2**v.shakes[k].length:''}</span>${Number(a.total)||0}점</b></div>`
+   $(side).innerHTML=`<strong title="${name}">${name}${k===j&&difficulty!==null?' <small class="difficulty-label">'+['하수','중수','고수'][difficulty]+'</small>':''}</strong><button type="button" class="wallet" aria-label="${name} 포인트 ${Number(v.balance[k])||0}P, 결산 내역 열기"><span>포인트</span><b>${Number(v.balance[k])||0}<small>P</small></b></button><span class="stats">${(Number(v.handCounts[k])||0)+(Number(v.credits[k])||0)}장 남음</span><div class="round-score"><span>이번 판</span><b>${v.go[k]?'<span class="go go-badge">'+(Number(v.go[k])||0)+' GO</span>':''}<span class="go">${v.shakes?.[k]?.length?'×'+2**v.shakes[k].length:''}</span>${Number(a.total)||0}점</b></div>`
    $(side).querySelector('.wallet').onclick=onReport
    $(side+'-piles').innerHTML=piles(v.won[k],[a.g,a.t,a.r,a.p])
   }

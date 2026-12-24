@@ -1,4 +1,4 @@
-import {onlineMotion} from './motion.js?v=16'
+import {onlineMotion} from './motion.js?v=16.1'
 const $=id=>document.getElementById(id)
 const e=engine(),model=onlineModel(e),policy=pointPolicy(),sounds=createGameSound()
 mountGameBoard($('game-board'));mountRuleSettings($('host-rules'))
@@ -208,7 +208,7 @@ async function init(){
   art=createSkinArt(legacy,HWATU_CLASSIC,()=>skin)
   board=createBoardUI({e,art,getSkin:()=>skin,getRules:()=>view?.rules||rules})
   picker=createSpecialPicker({art,describe:c=>c.m?c.m+'월 '+c.k:'조커 '+(view?.rules||rules).jokerPip+'피',getView:()=>presented,getToken:()=>view?.rev,onChoose:send})
-  motion=onlineMotion({art,cards:e.cards,element:$,sounds})
+  motion=onlineMotion({art,cards:e.cards,element:$,sounds,names})
   const observer=new ResizeObserver(board.fitCards);observer.observe($('hand'));observer.observe($('field'));window.addEventListener('resize',board.fitCards)
   const {connect}=await import('./firebase.js?v=15.1');api=await connect()
   api.listen('.info/connected',v=>{connected=!!v;enable();if(!v)msg('네트워크 연결을 기다리는 중…');else if(!roomCode)msg('온라인 서비스에 연결되었습니다.');else if(seat===0&&room?.mode==='auto'&&room.status==='waiting'&&!room.guest){api.publishWait(roomCode).catch(()=>{});lastRefresh=Date.now()}if(view)render()})

@@ -85,7 +85,7 @@ function onlineModel(e){
    const reveal=a.type==='shake'?s.hand[seat].filter(c=>c.m===a.month):[]
    let before=locations(s)
    e.act(s,x)
-   shots.push(frame(s,before,a.type==='bomb'||a.type==='shake'?a.type:phase,seat,eventStart,reveal))
+   shots.push(frame(s,before,a.type==='bomb'||a.type==='shake'||phase==='go'?a.type:phase,seat,eventStart,reveal))
    // Preserve the intermediate hand-play state before the draw for both clients.
    if(s.phase==='draw'){
     before=locations(s);const start=(s.events||[]).length

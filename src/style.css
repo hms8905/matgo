@@ -264,3 +264,16 @@ details{margin:13px 4px;color:#bdada9;font-size:13px;line-height:1.6}details p{m
 .card-flight img{background:#f7e7cd}
 .card-flight-back{background:repeating-linear-gradient(135deg,#953a39 0 3px,#5c242a 3px 6px);border:1px solid #f4cfac}
 .motion-target{visibility:hidden!important}
+
+/* A prominent, non-layout-changing declaration layer for both game modes. */
+.decision-effect[hidden]{display:none!important}
+.decision-effect{position:absolute;inset:0;display:grid;place-items:center;z-index:15;pointer-events:none;background:radial-gradient(ellipse at center,#10101bba 0%,#10101b35 65%,transparent 100%);border-radius:10px}
+.decision-panel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;max-width:calc(100% - 18px);min-width:min(280px,85%);padding:13px 24px 15px;border:2px solid var(--decision-line);border-radius:14px;color:#fff8e7;background:linear-gradient(135deg,var(--decision-bg),#1f182c 85%);box-shadow:0 8px 32px #050910aa,0 0 22px var(--decision-glow);text-align:center;animation:decision-enter .28s cubic-bezier(.16,.85,.25,1.1) both}
+.go-panel{--decision-bg:#175d57;--decision-line:#9fffe0;--decision-glow:#26d9ad55;--decision-ink:#c5ffe3}
+.stop-panel{--decision-bg:#832f42;--decision-line:#ffc098;--decision-glow:#fd745755;--decision-ink:#ffdd9b}
+.decision-actor{font-size:clamp(12px,2.4vw,17px);font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.decision-title{font-size:clamp(37px,8vw,76px);font-weight:1000;line-height:1;letter-spacing:-.045em;color:var(--decision-ink);text-shadow:0 3px 0 #17172c,0 0 18px var(--decision-glow);white-space:nowrap}
+.decision-info{font-size:clamp(11px,2vw,15px);font-weight:700;white-space:nowrap}
+.score .go-badge{display:inline-block;vertical-align:middle;color:#c6ffeb;border:1px solid #85d4b7;background:#174c42;border-radius:4px;font-size:clamp(10px,1.4vw,15px);font-weight:850;padding:2px 4px;margin-right:4px;white-space:nowrap}
+@keyframes decision-enter{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@media(max-height:420px) and (orientation:landscape){.decision-panel{padding:5px 12px;gap:1px;min-width:min(220px,80%)}.decision-title{font-size:clamp(24px,12dvh,46px)}.decision-actor,.decision-info{font-size:10px}}

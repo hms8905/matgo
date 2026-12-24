@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>달빛맞고 V15 · 온라인</title>
+<link rel="stylesheet" href="src/style.css">
+<link rel="stylesheet" href="src/online/style.css">
+</head>
+<body class="online-page">
+<main class="online-shell">
+<header><div class="brand"><span>☾</span><div><h1>달빛맞고 <small>온라인</small></h1><small>실시간 1:1 친선 대전</small></div></div><a class="online-back" href="index.html">싱글 플레이</a></header>
+<section id="lobby" class="online-panel">
+ <div class="online-hero"><div><p class="eyebrow">ONLINE MATCH</p><h2>오늘의 상대를<br>만나보세요.</h2><p>닉네임만 입력하면 바로 대전을 시작할 수 있어요.</p></div><img src="assets/expressions/neutral.webp" alt=""></div>
+ <div class="lobby-controls">
+  <label for="nickname">닉네임</label><input id="nickname" maxlength="20" placeholder="닉네임 입력" autocomplete="nickname">
+  <button id="auto" disabled><b>자동 매칭</b><span>대기 중인 플레이어와 대전</span></button>
+  <button id="create" disabled><b>친구 대전 · 방 만들기</b><span>방 코드를 공유해 초대</span></button>
+  <form id="join-form"><label for="room-code">방 코드</label><div class="join-row"><input id="room-code" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="8자리 코드"><button id="join" disabled>참가</button></div></form>
+  <details id="room-rules"><summary>친구 대전 규칙</summary><div id="host-rules" class="room-rules-grid"></div></details>
+  <p class="online-note">무료 친선 대전 · 방장 브라우저에서 판정하며 랭킹·현금 거래는 지원하지 않습니다.</p>
+ </div>
+</section>
+<section id="waiting" class="online-panel waiting-panel" hidden>
+ <img src="assets/expressions/happy.webp" alt="">
+ <div><p class="eyebrow">대전 대기실</p><h2 id="waiting-title">상대를 기다리는 중</h2><p id="waiting-message"></p>
+ <p id="code-line">방 코드 <strong id="invite-code"></strong></p><button id="copy">코드 복사</button> <button id="cancel">대기 취소</button></div>
+</section>
+<section id="match" class="online-game" hidden>
+ <div class="match-top"><span id="match-round"></span><span id="match-code"></span><span id="timer" aria-live="off"></span><button id="exit">나가기</button></div>
+ <div class="online-table">
+  <div class="online-seat"><div class="online-score"><strong id="opp-name"></strong><span id="opp-points"></span><span id="opp-score"></span></div><div id="opp-backs" class="online-backs" aria-label="상대 손패"></div><div id="opp-won" class="online-piles"></div></div>
+  <div class="online-center"><div class="draw-pile"><span class="draw-back"></span><small id="deck"></small></div><div id="field" class="online-field" aria-label="바닥패"></div><div id="turn-status" role="status"></div><div id="actions" class="online-actions"></div></div>
+  <div class="online-seat"><div id="hand" class="online-hand" aria-label="내 손패"></div><div class="online-score"><strong id="my-name"></strong><span id="my-points"></span><span id="my-score"></span></div><div id="my-won" class="online-piles"></div></div>
+ </div>
+ <p id="event" class="online-event"></p>
+</section>
+<p id="notice" class="online-notice" role="status">Firebase에 연결 중입니다…</p>
+</main>
+<script src="src/engine.js"></script>
+<script src="assets/hwatu-art.js"></script><script src="assets/hwatu-classic.js"></script><script src="src/cards.js"></script><script src="src/online/model.js"></script>
+<script>if(location.protocol==='file:')document.getElementById('notice').textContent='온라인 대전은 웹 주소(HTTPS 또는 localhost)로 열어주세요. 싱글 플레이는 계속 오프라인으로 이용할 수 있습니다.'</script>
+<script type="module" src="src/online/main.js"></script>
+</body></html>

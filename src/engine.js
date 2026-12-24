@@ -210,7 +210,7 @@ function engine(){
  }
  function match(s,c,step,pick){
   const a=s.field.filter(x=>x.m===c.m),p=s.played
-  if(a.length===2&&!s.turn&&!pick){
+  if(a.length===2&&(!s.turn||s.online)&&!pick){
    s.pending={c,step,a};s.phase='pick';return
   }
   s.pending=null

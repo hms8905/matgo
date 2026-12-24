@@ -336,7 +336,7 @@ async function game(){
   settings.close()
   showCardGallery({cards,card,cardSkin})
  }
- $('box').addEventListener('close',()=>{$('history').classList.remove('gallery','statement');render()})
+ $('box').addEventListener('close',()=>{$('history').classList.remove('gallery','statement');if(!dealing)render()})
  $('reset-rules').onclick=()=>fillSettings(defaults)
  $('preset-standard').onclick=()=>fillSettings({...defaults,difficulty:Number(form.elements.difficulty.value),jokerCount:2,firstPpuk:false,firstTtadak:false,threePpuk:false,totalMode:1})
  $('preset-extended').onclick=()=>fillSettings({...defaults,difficulty:Number(form.elements.difficulty.value),jokerCount:2,jokerSteal:true})
@@ -351,7 +351,7 @@ async function game(){
   try{localStorage.setItem('moonlit-opponent-v17',characterId);localStorage.setItem('moonlit-rules-v10',JSON.stringify(rules));localStorage.setItem(profileKey(characterId),personality);localStorage.setItem('moonlit-card-skin-v13',cardSkin)}catch{}
   settings.close();start()
  }
- settings.addEventListener('close',()=>render())
+ settings.addEventListener('close',()=>{if(!dealing)render()})
  $('rules-open').onclick=()=>{if(decisionBusy||dealing||starting)return;
   $('history').innerHTML='<h3>규칙과 조작법</h3>'+[...$(three?'gostop-rules':'rules').querySelectorAll('p')].map(p=>p.outerHTML).join('');if(four)$('history').innerHTML=$('history').innerHTML.replace('각 100P, 총 300P.','각 100P, 총 400P.').replace('외면·쇼당·광팔기는 이번 3인 모드에 포함되지 않습니다.','외면·쇼당은 포함되지 않습니다.')+'<p>4인: 각 100P, 총 400P. 선 필수 참가, 2·3번째 순서에서 참가 또는 포기. 둘 다 참가하면 마지막 사람이 광을 팝니다. 선 제외 두 참가자가 광값을 각각 지급. 기본 광 1P/장, 쌍피 1P/장, 설정 변경 가능. 자진 포기는 보상 없음, 연속 자진 포기는 금지. 빠진 손패는 덱에 합쳐집니다.</p>'
   $('box').showModal()

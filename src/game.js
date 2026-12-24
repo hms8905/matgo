@@ -3,7 +3,7 @@ async function game(){
  const mode=new URLSearchParams(location.search).get('mode'),four=mode==='four',three=four||mode==='gostop',playerCount=three?3:2
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
  $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=20':'?mode=gostop&v=20';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=20':'?mode=four&v=20'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V21 · 4인':'달빛고스톱 V21';$('online-link').hidden=true}
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V22 · 4인':'달빛고스톱 V22';$('online-link').hidden=true}
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)
  const {deal,act,ai,aiGo,aiGukjin,score,cards,defaults,options,special,specialForCard,remaining}=e
@@ -19,8 +19,13 @@ async function game(){
  function savedPersonality(id){let p;try{p=localStorage.getItem(profileKey(id))}catch{}return characterProfile(id,p)}
  let personality=savedPersonality(characterId),character=createCharacter(personality,Math.random,characterId)
  let portraitCache=new Map(),currentMood='',portraitRevision=0,neutralPortrait=''
- const title=three?['나','유나','카이']:['나',characterCatalog[characterId].short],allNames=four?['나','유나','카이','미라']:title,allIds=four?['','yuna','kai','mira']:['','yuna','kai'];let seats=[0,1,2],roundInfo=null,starting=false;const spectator=()=>four&&!seats.includes(0)
+ const title=three?['나','유나','카이']:['나',characterCatalog[characterId].short],allNames=four?['나','유나','카이','미라']:three?title.slice():title,allIds=four?['','yuna','kai','mira']:['','yuna','kai'];let seats=[0,1,2],roundInfo=null,starting=false;const spectator=()=>four&&!seats.includes(0)
  const aiIds=['','yuna','kai'],aiCharacters=three?allIds.map(id=>id?createCharacter(savedPersonality(id),Math.random,id):null):[];const table4=four?fourTable(e):null
+ // Seating ring (clockwise from me) for 3/4-player modes; ledger keeps identity indexes.
+ const seatKey=four?'moonlit-four-seats-v22':'moonlit-gostop-seats-v22'
+ let ring=allIds.map((_,i)=>i);if(three)try{ring=normalizeSeatOrder(JSON.parse(localStorage.getItem(seatKey)||'null'),allIds.length)}catch{}
+ function applySeats(next){seats=next.slice();title.splice(0,seats.length,...seats.map(i=>allNames[i]));aiIds.splice(0,seats.length,...seats.map(i=>allIds[i]))}
+ if(three&&!four)applySeats(ring)
  const caches=new Map();let shownSeat=1
  function loadCharacter(){
   const c=characterCatalog[characterId];if(!three)title[1]=c.short
@@ -60,7 +65,7 @@ async function game(){
  const opponentLedgers=new Map()
  function getLedger(id){if(!opponentLedgers.has(id))opponentLedgers.set(id,createLedger(storage,characterCatalog[id].short,id));return opponentLedgers.get(id)}
  let ledger=three?createGostopLedger(storage,allNames):getLedger(characterId)
- const balances=()=>three?(four?seats.map(i=>ledger.data.balance[i]):ledger.data.balance):[ledger.data.mine,200-ledger.data.mine]
+ const balances=()=>three?seats.map(i=>ledger.data.balance[i]):[ledger.data.mine,200-ledger.data.mine]
  const tally=()=>{const [w,l,d]=ledger.data.count;return w+'승 '+l+'패 '+d+'무'+(four?' · 관전 '+(ledger.data.spectated||0):'')}
  const showPointReport=pointReport()
  function report(row){
@@ -264,13 +269,14 @@ async function game(){
   decisionBusy=false;decision.cancel();ledger.restart()
   clearTimeout(timer);flights.cancel();dealer.cancel();fourDealer?.cancel();clearEffect();picker.cancel()
   const count=four?4:playerCount
-  let starter=rules.leadMode===2?Math.floor(Math.random()*count):rules.leadMode===1?(ledger.data.starter===null?Math.floor(Math.random()*count):(ledger.data.starter+1)%count):(ledger.data.leader??Math.floor(Math.random()*count))
+  let starter=rules.leadMode===2?Math.floor(Math.random()*count):rules.leadMode===1?(ledger.data.starter===null?Math.floor(Math.random()*count):ringNext(ring,ledger.data.starter)):(ledger.data.leader??Math.floor(Math.random()*count))
   if(rules.leadMode===3&&ledger.data.leader==null){
-   const lead=leadDraw(cards,count);starter=lead.starter
-   starting=true;try{await showLeadDraw({result:lead,names:allNames,cards,art})}finally{starting=false}
+   // Show the draw in seating order; map the winning position back to its identity.
+   const lead=leadDraw(cards,count);starter=ring[lead.starter]
+   starting=true;try{await showLeadDraw({result:lead,names:ring.map(i=>allNames[i]),cards,art})}finally{starting=false}
   }
   if(four){
-   starting=true;const pre=table4.prepare(rules,starter);await previewFourDeal(pre);let sitter=pre.order[3],forced=true
+   starting=true;const pre=table4.prepare(rules,starter,ring);await previewFourDeal(pre);let sitter=pre.order[3],forced=true
    for(const id of pre.order.slice(1,3)){
     if(ledger.data.voluntary===id)continue
     const join=id===0?await chooseParticipation(pre):table4.aiJoin(pre.hands[id],rules.difficulty)
@@ -282,7 +288,8 @@ async function game(){
    ledger.sell(round)
    if(ledger.over()){s.phase='end';s.winner=null;s.saleEnded=true;delete s.settlement;s.result='광팔기 · 포인트 소진'}
    starting=false
-  }else s=deal(rules,starter,ledger.data.carry);
+  }else if(three){applySeats(ring);s=deal(rules,seats.indexOf(starter),ledger.data.carry);s.seats=seats.slice()}
+  else s=deal(rules,starter,ledger.data.carry);
 
   const row=settle()
   if(s.phase==='end')express(s.winner!=null&&aiIds[s.winner]?'win':s.winner===0?'lose':'draw',s.winner??1)
@@ -323,6 +330,10 @@ async function game(){
  if(three){
   $('character-legend').textContent='고스톱 AI 상대';$('character-note').textContent=''+(four?'세 AI 중 두 명 또는 세 AI가 플레이합니다.':'두 AI와 함께 플레이합니다.')+' 고스톱의 포인트 및 전적은 맞고와 별도로 저장됩니다.';$('single-personality').hidden=true;choices.classList.add('three-choices')
   for(const id of allIds.slice(1)){const c=characterCatalog[id],label=document.createElement('label');label.className='opponent-choice';const img=document.createElement('img');img.src=c.art.neutral;img.alt='';const details=document.createElement('span'),name=document.createElement('strong'),select=document.createElement('select');name.textContent=c.name;select.id='profile-'+id;select.setAttribute('aria-label',c.name+' 성격');for(const key of c.profiles)select.add(new Option(characterProfiles[key].label,key));details.append(name,select);label.append(img,details);choices.append(label)}
+  const order=document.createElement('label');order.className='setting-select seat-order';order.textContent='자리 순서 (내 다음 차례부터)'
+  const orderSelect=document.createElement('select');orderSelect.id='seat-order'
+  for(const r of seatOrders(allIds.length))orderSelect.add(new Option(r.map(i=>allNames[i]).join(' → '),r.slice(1).join(',')))
+  order.append(orderSelect);choices.after(order)
  }else for(const [id,c] of Object.entries(characterCatalog)){
   const label=document.createElement('label');label.className='opponent-choice'
   const radio=document.createElement('input');radio.type='radio';radio.name='opponent';radio.value=id
@@ -334,7 +345,7 @@ async function game(){
  }
  profileSelect.onchange=()=>{draftProfiles[draftId]=profileSelect.value}
 
- $('settings-open').onclick=()=>{if(decisionBusy||starting||dealing)return;fillSettings(rules);if(four){$('bright-price').value=String(saleOptions.brightPrice);$('sell-double').checked=saleOptions.sellDouble}if(three){for(const id of allIds.slice(1))$('profile-'+id).value=aiCharacters[allIds.indexOf(id)].profile}else{draftProfiles={[characterId]:personality};setDraft(characterId)};$('card-skin').value=cardSkin;clearTimeout(timer);settings.showModal()}
+ $('settings-open').onclick=()=>{if(decisionBusy||starting||dealing)return;fillSettings(rules);if(four){$('bright-price').value=String(saleOptions.brightPrice);$('sell-double').checked=saleOptions.sellDouble}if(three){for(const id of allIds.slice(1))$('profile-'+id).value=aiCharacters[allIds.indexOf(id)].profile;$('seat-order').value=ring.slice(1).join(',')}else{draftProfiles={[characterId]:personality};setDraft(characterId)};$('card-skin').value=cardSkin;clearTimeout(timer);settings.showModal()}
  $('settings-close').onclick=()=>settings.close()
  $('gallery-open').onclick=()=>{
   settings.close()
@@ -348,7 +359,8 @@ async function game(){
   e.preventDefault()
   rules=options(readRuleSettings(form,defaults));if(four){saleOptions={brightPrice:Number($('bright-price').value),sellDouble:$('sell-double').checked};try{localStorage.setItem('moonlit-sale-v19',JSON.stringify(saleOptions))}catch{}}
   cardSkin=$('card-skin').value==='anime'?'anime':'classic'
-  if(three){for(const id of allIds.slice(1)){const n=allIds.indexOf(id),profile=characterProfile(id,$('profile-'+id).value);aiCharacters[n]=createCharacter(profile,Math.random,id);try{localStorage.setItem(profileKey(id),profile)}catch{}}try{localStorage.setItem(ruleKey,JSON.stringify(rules));localStorage.setItem('moonlit-card-skin-v13',cardSkin)}catch{};settings.close();start();return}
+  if(three){ring=normalizeSeatOrder($('seat-order').value.split(','),allIds.length);try{localStorage.setItem(seatKey,JSON.stringify(ring))}catch{}
+   for(const id of allIds.slice(1)){const n=allIds.indexOf(id),profile=characterProfile(id,$('profile-'+id).value);aiCharacters[n]=createCharacter(profile,Math.random,id);try{localStorage.setItem(profileKey(id),profile)}catch{}}try{localStorage.setItem(ruleKey,JSON.stringify(rules));localStorage.setItem('moonlit-card-skin-v13',cardSkin)}catch{};settings.close();start();return}
   const nextId=normalizeCharacter(draftId),nextProfile=characterProfile(nextId,profileSelect.value)
   if(nextId!==characterId){characterId=nextId;loadCharacter();ledger=getLedger(characterId)}
   personality=nextProfile;character=createCharacter(personality,Math.random,characterId)

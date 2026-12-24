@@ -2,12 +2,14 @@
 function fourTable(e,random=Math.random){
  const ids=[0,1,2,3],shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
  const quad=a=>a.some(c=>c.m&&a.filter(x=>x.m===c.m).length===4)
- function prepare(rules,starter){
+ // ring: clockwise seating of identities starting from me (default 0,1,2,3).
+ function prepare(rules,starter,ring=ids){
   const d=shuffle(e.cards.slice(0,48+rules.jokerCount)),field=[],initial=[]
   while(field.length<6){const c=d.shift();(c.m?field:initial).push(c)}
   const hands=ids.map(()=>d.splice(0,7))
-  if(quad(field)||hands.filter(quad).length>1||(!rules.totalMode&&hands.some(quad)))return prepare(rules,starter)
-  return {starter,order:ids.map(i=>(i+starter)%4),field,initial,hands,d}
+  if(quad(field)||hands.filter(quad).length>1||(!rules.totalMode&&hands.some(quad)))return prepare(rules,starter,ring)
+  const at=Math.max(0,ring.indexOf(starter))
+  return {starter,order:ring.slice(at).concat(ring.slice(0,at)),field,initial,hands,d}
  }
  function aiJoin(hand,level=1){
   const value=hand.reduce((n,c)=>n+({광:3,새:1.4,열끗:1,홍단:1,청단:1,초단:1,쌍피:1.3,조커:2}[c.k]||0),0)

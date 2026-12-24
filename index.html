@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>달빛맞고 V16.1</title>
-<link rel="stylesheet" href="src/style.css?v=16.1">
+<title>달빛맞고 V17</title>
+<link rel="stylesheet" href="src/style.css?v=17">
 </head>
 <body>
 <main>
-<header><div class="brand"><span>☾</span><div><h1>달빛맞고 <span class="version">V16.1</span></h1><small>유나와 함께하는 화투 한 판</small></div></div><nav><a class="online-link" href="online.html?v=16.1">온라인 대전</a><button id="guide" aria-pressed="false">패 표시</button><button id="sound" aria-pressed="true">효과음 켜짐</button><button id="new">새 판</button><button id="settings-open" aria-label="게임 규칙 설정">설정</button><button id="rules-open" aria-label="게임 규칙">?</button></nav></header>
+<header><div class="brand"><span>☾</span><div><h1>달빛맞고 <span class="version">V17</span></h1><small id="game-subtitle">유나와 함께하는 화투 한 판</small></div></div><nav><a class="online-link" href="online.html?v=17">온라인 대전</a><button id="guide" aria-pressed="false">패 표시</button><button id="sound" aria-pressed="true">효과음 켜짐</button><button id="new">새 판</button><button id="settings-open" aria-label="게임 규칙 설정">설정</button><button id="rules-open" aria-label="게임 규칙">?</button></nav></header>
 <article>
-<aside><img id="art" src="assets/expressions/neutral.webp" alt="유나 녹스"><div class="character-shade"></div><div class="character-info"><div class="identity"><span class="avatar-dot"></span><h2>유나 녹스</h2></div><p id="voice" aria-live="polite"></p><button id="record" aria-haspopup="dialog"></button></div></aside>
+<aside><img id="art" src="assets/expressions/neutral.webp" alt="유나 녹스"><div class="character-shade"></div><div class="character-info"><div class="identity"><span class="avatar-dot"></span><h2 id="character-name">유나 녹스</h2></div><p id="voice" aria-live="polite"></p><button id="record" aria-haspopup="dialog"></button></div></aside>
 <section id="game-board" class="table" aria-label="맞고 경기"></section>
 </article>
 <details id="rules"><summary>규칙과 조작법</summary><p>각자 100P로 시작합니다. 승자의 최종 점수만큼 상대 잔액에서 가져갑니다. 나가리는 승패 점수 정산이 없으며, 특수 보상은 발생 즉시 지급되어 판을 취소해도 유지합니다. 한쪽이 0P면 대결 종료, 다음 대결은 각자 100P로 다시 시작합니다.</p><p>같은 월의 패를 맞추세요. 금색 테두리는 맞출 수 있는 패입니다. 바닥에 같은 월이 두 장이면 한 장을 직접 고릅니다. 세 장이면 모두 가져갑니다. 뒤집기는 자동입니다.</p><p>3광은 3점(비광 포함 2점), 4광은 4점, 5광은 15점. 열끗과 띠는 5장부터, 피는 10장부터 1점씩입니다. 고도리·홍단·청단·초단의 추가 점수는 설정에서 변경할 수 있습니다.</p><p>고/스톱 기준, 고 보너스, 박, 특수 규칙, 조커는 설정에서 변경합니다. 적용하면 새 판이 시작됩니다. 흔들기·폭탄은 설정에서 활성화할 수 있습니다. 조건을 만족하는 손패를 누르면 발동 또는 일반 내기를 선택할 수 있습니다. 흔들기는 세 장을 공개하고 선택한 한 장을 즉시 냅니다. 총통은 즉시 승리 또는 계속 진행을 선택합니다. 국진 획득 시 열끗/쌍피 용도를 한 번 선택합니다. 첫뻑·연뻑·첫따닥 보상은 즉시 지급됩니다. 삼뻑은 설정 점수로 승리하며, 나가리 배수는 다음 판에 이어집니다. 마지막 패에서 기준을 넘으면 자동 스톱합니다.</p></details>
@@ -20,9 +20,9 @@
  <form id="rule-form">
   <div class="settings-head"><h2 id="settings-title">게임 규칙 설정</h2><div class="settings-head-actions"><button type="button" id="gallery-open">화투 도감</button><button type="button" id="settings-close" aria-label="설정 닫기">닫기</button></div></div>
   <div class="settings-body">
-   <fieldset><legend>대전 난이도</legend><label class="setting-select">유나의 실력<select name="difficulty" id="difficulty"><option value="0">하수 · 입문</option><option value="1">중수 · 기존 AI</option><option value="2">고수 · 전략형</option></select></label><p class="rule-note">하수는 단순 판단, 중수는 기존 전략, 고수는 족보와 상대 점수 및 위험도를 분석합니다. 난이도에 따른 패 조작은 없습니다.</p></fieldset>
+   <fieldset><legend>대전 난이도</legend><label class="setting-select">상대의 실력<select name="difficulty" id="difficulty"><option value="0">하수 · 입문</option><option value="1">중수 · 기존 AI</option><option value="2">고수 · 전략형</option></select></label><p class="rule-note">하수는 단순 판단, 중수는 기존 전략, 고수는 족보와 상대 점수 및 위험도를 분석합니다. 난이도에 따른 패 조작은 없습니다.</p></fieldset>
    <fieldset><legend>화투 디자인</legend><label class="setting-select">화투패 스타일<select name="cardSkin" id="card-skin"><option value="classic">전통 화투 (기본)</option><option value="anime">애니메이션풍 (기존)</option></select></label><p class="rule-note">전통 화투는 첨부된 48장 원본 문양을 사용합니다. 조커는 기존 디자인을 유지합니다.</p></fieldset>
-   <fieldset><legend>캐릭터</legend><label class="setting-select">유나 성격<select name="personality" id="personality"><option value="playful">장난기 많은</option><option value="gentle">다정하고 청순한</option><option value="tsundere">새침한 승부사</option></select></label><p class="rule-note">상황에 따라 표정과 대사가 바뀝니다. 성격은 대사와 반응에만 영향을 주며 게임 난이도나 규칙은 바뀌지 않습니다.</p></fieldset>
+   <fieldset><legend>AI 상대 선택</legend><div id="character-choices" class="opponent-choices"></div><label class="setting-select">상대의 성격<select name="personality" id="personality"></select></label><p class="rule-note">선택한 상대와 새 판을 시작합니다. 포인트 및 전적은 상대별로 저장되며, 성격은 대사와 표정에만 영향을 줍니다.</p></fieldset>
    <fieldset><legend>규칙 프리셋</legend><div class="preset-row"><button type="button" id="preset-standard">기본 맞고</button><button type="button" id="preset-extended">확장 맞고</button></div><p class="rule-note">프리셋 선택 후 개별 규칙을 변경할 수 있습니다.</p></fieldset>
    <div id="shared-rule-fields"></div>
   </div>
@@ -35,18 +35,18 @@
 <script src="assets/hwatu-art.js"></script>
 <script src="assets/hwatu-classic.js"></script>
 <script src="src/cards.js"></script>
-<script src="src/core/settlement.js?v=16.1"></script>
-<script src="src/core/match-view.js?v=16.1"></script>
-<script src="src/components/board.js?v=16.1"></script>
-<script src="src/components/settings.js?v=16.1"></script>
-<script src="src/components/special.js?v=16.1"></script>
-<script src="src/components/report.js?v=16.1"></script>
-<script src="src/components/gallery.js?v=16.1"></script>
-<script src="src/effects/sound.js?v=16.1"></script>
-<script src="src/effects/motion.js?v=16.1"></script>
-<script src="src/effects/decision.js?v=16.1"></script>
-<script src="src/ledger.js?v=16.1"></script>
-<script src="src/character.js"></script>
-<script src="src/game.js?v=16.1"></script>
+<script src="src/core/settlement.js?v=17"></script>
+<script src="src/core/match-view.js?v=17"></script>
+<script src="src/components/board.js?v=17"></script>
+<script src="src/components/settings.js?v=17"></script>
+<script src="src/components/special.js?v=17"></script>
+<script src="src/components/report.js?v=17"></script>
+<script src="src/components/gallery.js?v=17"></script>
+<script src="src/effects/sound.js?v=17"></script>
+<script src="src/effects/motion.js?v=17"></script>
+<script src="src/effects/decision.js?v=17"></script>
+<script src="src/ledger.js?v=17"></script>
+<script src="src/character.js?v=17"></script>
+<script src="src/game.js?v=17"></script>
 </body>
 </html>

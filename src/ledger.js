@@ -1,6 +1,6 @@
-function createLedger(storage){
+function createLedger(storage,opponent='유나',id='yuna'){
  const policy=(typeof pointPolicy==='function'?pointPolicy:require('./core/settlement.js'))()
- const key='moonlit-ledger-v7',fresh=()=>({mine:100,count:[0,0,0],rows:[],carry:0,leader:null,starter:null})
+ const key=id==='yuna'?'moonlit-ledger-v7':'moonlit-ledger-v7-'+id,fresh=()=>({mine:100,count:[0,0,0],rows:[],carry:0,leader:null,starter:null})
  let data=fresh(),saved=true
  const processed=new WeakSet(),bonusProcessed=new WeakMap()
  const valid=n=>Number.isSafeInteger(n)&&n>=0
@@ -18,7 +18,7 @@ function createLedger(storage){
   const bonuses=s.bonuses||[],start=bonusProcessed.get(s)||0
   for(let i=start;i<bonuses.length&&!over();i++){
    const b=bonuses[i],entry=policy.entry(s,[data.mine,200-data.mine],b.i,data.count.reduce((a,b)=>a+b)+1,'bonus',b)
-   data.mine=entry.after[0];data.rows.unshift(policy.perspective(entry,0,'유나'))
+   data.mine=entry.after[0];data.rows.unshift(policy.perspective(entry,0,opponent))
    data.rows.splice(30);save()
   }
   bonusProcessed.set(s,bonuses.length)
@@ -29,7 +29,7 @@ function createLedger(storage){
   const winner=s.winner??2,entry=policy.entry(s,[data.mine,200-data.mine],winner,data.count.reduce((a,b)=>a+b)+1)
   processed.add(s)
   data.count[winner]++;data.mine=entry.after[0];data.starter=s.starter??data.starter;data.leader=winner===2?data.starter:winner;data.carry=policy.carry(s)
-  const row=policy.perspective(entry,0,'유나')
+  const row=policy.perspective(entry,0,opponent)
   data.rows.unshift(row);data.rows.splice(30);save()
   return row
  }

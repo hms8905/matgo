@@ -105,11 +105,108 @@ const characterProfiles={
  close:['…마지막까지 집중해.','이런 접전은 좀 긴장되네.']
  }}
 }
-function createCharacter(profile='playful',random=Math.random){
- let key=Object.hasOwn(characterProfiles,profile)?profile:'playful',last=new Map()
+// Each AI opponent owns its presentation and personality presets, not game difficulty.
+Object.assign(characterProfiles,{
+ calm:{label:'차분한 전략가',lines:{
+ start:['서두르지 말고, 좋은 승부를 해 보자.','오늘은 어떤 수를 보여 줄지 기대되네.'],
+ think:['남은 패부터 살펴보자.','흐름을 읽는 게 중요하지.'],
+ lead:['조금 유리해졌어. 아직 방심은 금물이지.','흐름은 이쪽으로 오고 있네.'],
+ behind:['괜찮아. 아직 역전할 시간이 있어.','지금은 작은 패부터 모아야겠어.'],
+ ownGain:['예상대로 맞았군.','좋아, 필요한 패였어.'],
+ otherGain:['좋은 선택이었어.','그 패는 네가 먼저 챙겼네.'],
+ ownGo:['계산은 끝났어. 고.','한 번 더 이어가도 되겠어. 고!'],
+ otherGo:['고라… 그 자신감, 기억해 둘게.','그럼 나는 다음 수를 생각해야겠군.'],
+ ownBomb:['네 장이 한 번에 들어왔네. 폭탄.','기다리던 조합이야.'],
+ otherBomb:['이런 수가 있었군.','폭탄이라니, 꽤 대담하네.'],
+ ownShake:['세 장을 보여 줄게. 흔들기.','이 정도면 공개해도 괜찮겠군.'],
+ otherShake:['흔들기라… 조심해야겠어.','그 월을 전부 모았구나.'],
+ ownPpuk:['계산에서 벗어났네.','뻑이라니, 다음 기회를 노리자.'],
+ otherPpuk:['바닥에 기회가 생겼군.','그 패가 어디로 갈지 궁금하네.'],
+ ownRecover:['기다린 보람이 있었어.','드디어 회수했군.'],
+ otherRecover:['아쉽지만 좋은 수였어.','피까지 가져가게 됐군.'],
+ ownTrick:['정확한 타이밍이었어.','운도 가끔은 내 편이네.'],
+ otherTrick:['그렇게 이어질 줄은 몰랐군.','좋은 흐름이야. 인정하지.'],
+ ownJoker:['유용한 보너스군.','이 패는 감사히 받을게.'],
+ otherJoker:['좋은 조커였어.','다음엔 내 쪽에도 오겠지.'],
+ ownTotal:['총통이라니, 보기 드문 시작이군.','네 장이 다 모였어. 운이 좋았네.'],
+ otherTotal:['총통인가. 훌륭한 패군.','처음부터 쉽지 않겠네.'],
+ decision:['지금이 중요한 선택이야.','위험과 보상을 다시 비교해 보자.'],
+ win:['좋은 승부였어. 다음에도 부탁해.','이번 판은 내가 가져갈게.'],
+ lose:['멋진 승부였어. 한 수 배웠군.','네 판단이 더 좋았어. 다음엔 갚아 줄게.'],
+ draw:['비겼네. 다음 판에서 이어가자.','서로 쉽게 물러서지 않는군.'],
+ close:['마지막 한 장까지 집중하자.','이런 접전은 오랜만이야.']
+ }},
+ bold:{label:'승부욕 강한 라이벌',lines:{
+ start:['오늘은 제대로 승부 보자!','준비됐지? 이번엔 내가 이긴다.'],
+ think:['다음 수를 어디에 걸까?','좋아, 제대로 계산해 보자.'],
+ lead:['좋아! 이 기세로 끝까지 간다.','이 흐름은 내가 잡았어.'],
+ behind:['아직 끝난 거 아니야!','역전은 지금부터지.'],
+ ownGain:['좋았어! 딱 원하던 패야.','이런 패를 기다렸다고!'],
+ otherGain:['오, 제법 하는데?','그 패는 좀 아깝네.'],
+ ownGo:['여기서 멈추면 아쉽지. 고!','승부는 크게! 한 번 더!'],
+ otherGo:['고라고? 좋아, 받아 주지!','그 자신감 끝까지 지켜 봐.'],
+ ownBomb:['폭탄! 제대로 터졌지?','네 장 한꺼번에 가져간다!'],
+ otherBomb:['잠깐, 폭탄이라니!','와, 그걸 숨기고 있었다고?'],
+ ownShake:['세 장 공개! 흔들기 간다.','이 패를 보고도 덤빌 거야?'],
+ otherShake:['세 장? 긴장되게 만드네.','좋아, 그 정도는 감수하지.'],
+ ownPpuk:['크윽, 하필 뻑이라니!','운이 좀 심술을 부리네.'],
+ otherPpuk:['오, 기회가 왔네!','세 장이라… 나도 노려 볼까?'],
+ ownRecover:['회수 성공! 이 맛이지.','기다렸던 패야. 드디어!'],
+ otherRecover:['내 피까지 챙기면 어떡해!','와, 회수까지 완벽하네.'],
+ ownTrick:['좋았어! 이 타이밍이야.','오늘 감이 살아 있네.'],
+ otherTrick:['그게 맞는다고? 대단하잖아.','이번 건 인정한다!'],
+ ownJoker:['조커! 운도 내 편이군.','보너스패는 언제나 좋지.'],
+ otherJoker:['아, 그 조커는 내 거였어야지!','다음 건 내 차례다.'],
+ ownTotal:['총통! 오늘 운 제대로 왔다.','시작부터 네 장이라니!'],
+ otherTotal:['총통이라고?! 시작부터 강하네.','이런 패를 받다니, 부럽군.'],
+ decision:['이제 승부를 걸 때야.','여기서 제대로 선택해야지.'],
+ win:['좋아! 이번 판은 내 승리!','멋진 승부였다. 다시 붙자!'],
+ lose:['졌네. 다음 판은 반드시 갚아 줄게.','네가 이겼어. 인정!'],
+ draw:['비겼다고? 한 판 더 가자!','승부는 다음 판으로 미루지.'],
+ close:['마지막까지 전력으로 간다!','심장이 좀 뛰는데, 재밌어.']
+ }},
+ witty:{label:'능글맞은 여유파',lines:{
+ start:['어이, 오늘도 내 운을 시험해 볼까?','차라도 한 잔 하고 천천히 붙자.'],
+ think:['음, 이 패가 나한테 뭐라고 말하는데?','생각하는 척 좀 해 볼까.'],
+ lead:['어라, 내가 앞서고 있잖아.','오늘 달빛이 내 편인가 보네.'],
+ behind:['흐음, 이럴 땐 커피가 한 잔 필요해.','나 아직 퇴장할 생각은 없는데?'],
+ ownGain:['고맙다, 좋은 패야.','이 정도면 기분 좋은 거래네.'],
+ otherGain:['오호, 그거 내가 찜해 뒀는데.','좋은 패를 알아보는구나.'],
+ ownGo:['조금 더 욕심내도 되겠지? 고!','여기서 끝내기엔 밤이 길잖아. 고!'],
+ otherGo:['이야, 고까지? 패기가 멋진데.','그럼 나도 따라가야겠네.'],
+ ownBomb:['깜짝 선물이다. 폭탄!','네 장이 나한테 인사하네.'],
+ otherBomb:['어이쿠, 폭탄이라니 반갑지는 않군.','네 장을 그렇게 숨겨 뒀어?'],
+ ownShake:['자, 내 비장의 패를 보여 주지.','흔들기 한 번 해 볼까?'],
+ otherShake:['오, 그 정도면 흔들 만하지.','이거 슬슬 긴장되는데.'],
+ ownPpuk:['이런, 패가 나를 놀리네.','오늘 뻑이랑 친해지긴 싫었는데.'],
+ otherPpuk:['바닥에 선물 놓고 갔구나.','세 장짜리 작은 탑이네.'],
+ ownRecover:['드디어 돌아왔구나, 기다렸어.','회수 성공. 잘 먹겠습니다.'],
+ otherRecover:['아이고, 내 피까지 데려가네.','그거 꽤 아끼던 패였는데.'],
+ ownTrick:['오, 내가 봐도 멋졌어.','이런 행운은 환영이지.'],
+ otherTrick:['와, 그건 박수 쳐 줘야겠네.','그렇게 딱 맞을 줄이야.'],
+ ownJoker:['조커님, 어서 오세요.','오늘의 작은 보너스군.'],
+ otherJoker:['조커야, 다음엔 이쪽으로 와 줘.','행운이 네 쪽에 먼저 갔네.'],
+ ownTotal:['오늘 시작부터 운이 과하게 좋군.','총통이라, 이런 날도 있네.'],
+ otherTotal:['네 장이라고? 시작부터 쇼를 하네.','총통은 좀 부러운데?'],
+ decision:['자, 욕심을 낼지 참을지 골라 볼까.','이럴 때는 고민하는 맛이 있지.'],
+ win:['후후, 오늘 커피는 내가 살게.','이겼네. 그래도 네 덕에 즐거웠어.'],
+ lose:['이런, 오늘은 네가 주인공이었군.','좋은 승부였어. 다음엔 내 차례야.'],
+ draw:['비겼네. 한 판 더 할 핑계가 생겼군.','오늘은 둘 다 양보를 안 하는구나.'],
+ close:['마지막까지 재밌게 가 보자.','이 정도 접전이면 밤이 짧겠네.']
+ }}
+})
+const characterCatalog={
+ yuna:{name:'유나 녹스',short:'유나',defaultProfile:'playful',profiles:['playful','gentle','tsundere'],art:{neutral:'assets/expressions/neutral.webp',focus:'assets/expressions/focus.webp',smug:'assets/expressions/smug.webp',happy:'assets/expressions/happy.webp',surprise:'assets/expressions/surprise.webp',worried:'assets/expressions/worried.webp',pout:'assets/expressions/pout.webp'}},
+ kai:{name:'카이 루멘',short:'카이',defaultProfile:'calm',profiles:['calm','bold','witty'],art:{neutral:'assets/characters/kai/neutral.webp',focus:'assets/characters/kai/focus.webp',smug:'assets/characters/kai/smug.webp',happy:'assets/characters/kai/happy.webp',surprise:'assets/characters/kai/surprise.webp',worried:'assets/characters/kai/worried.webp',pout:'assets/characters/kai/pout.webp'}}
+}
+function normalizeCharacter(id){return Object.hasOwn(characterCatalog,id)?id:'yuna'}
+function characterProfile(id,profile){const c=characterCatalog[normalizeCharacter(id)];return c.profiles.includes(profile)?profile:c.defaultProfile}
+function createCharacter(profile='playful',random=Math.random,id='yuna'){
+ id=normalizeCharacter(id)
+ let key=characterProfile(id,profile),last=new Map()
  return {
   get profile(){return key},
-  setProfile(next){if(Object.hasOwn(characterProfiles,next)){key=next;last.clear()}},
+  setProfile(next){if(characterCatalog[id].profiles.includes(next)){key=next;last.clear()}},
   speak(event){
    if(!Object.hasOwn(reactionMoods,event))event='think'
    const lines=characterProfiles[key].lines[event],prev=last.get(event)
@@ -137,4 +234,4 @@ function characterReaction({actor=1,phase='',nextPhase='',action,events=[],gaine
  if(gained>=2)return side('Gain')
  return 'think'
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={characterMoods,characterProfiles,reactionMoods,createCharacter,characterReaction}
+if(typeof module!=='undefined'&&module.exports)module.exports={characterMoods,characterProfiles,reactionMoods,characterCatalog,normalizeCharacter,characterProfile,createCharacter,characterReaction}

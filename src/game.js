@@ -8,17 +8,23 @@ async function game(){
  const legacyArt=await createCardArt()
  const classicArt=typeof HWATU_CLASSIC==='undefined'?[]:HWATU_CLASSIC
  const art=createSkinArt(legacyArt,classicArt,()=>cardSkin)
- const portrait=$('art'),neutralPortrait=portrait.src
- let personality='playful'
- try{personality=localStorage.getItem('moonlit-character-v12')||personality}catch{}
- const character=createCharacter(personality)
- personality=character.profile
- // Decode all expressions up front so switching the portrait does not flash.
- const portraitCache=new Map()
- for(const [key,mood] of Object.entries(characterMoods))if(mood.path){
-  const img=new Image();img.src=mood.path;portraitCache.set(key,img)
+ const portrait=$('art')
+ let characterId='yuna'
+ try{characterId=normalizeCharacter(localStorage.getItem('moonlit-opponent-v17'))}catch{}
+ const profileKey=id=>id==='yuna'?'moonlit-character-v12':'moonlit-personality-'+id+'-v17'
+ function savedPersonality(id){let p;try{p=localStorage.getItem(profileKey(id))}catch{}return characterProfile(id,p)}
+ let personality=savedPersonality(characterId),character=createCharacter(personality,Math.random,characterId)
+ let portraitCache=new Map(),currentMood='',portraitRevision=0,neutralPortrait=''
+ const title=['나',characterCatalog[characterId].short]
+ function loadCharacter(){
+  const c=characterCatalog[characterId];title[1]=c.short
+  portraitRevision++;currentMood='';portraitCache=new Map();neutralPortrait=c.art.neutral
+  portrait.src=neutralPortrait;portrait.alt=c.name;portrait.dataset.mood='neutral'
+  $('character-name').textContent=c.name;$('game-subtitle').textContent=c.short+'와 함께하는 화투 한 판'
+  $('art').closest('aside').dataset.character=characterId
+  for(const [key,path] of Object.entries(c.art)){const img=new Image();img.src=path;portraitCache.set(key,img)}
  }
- let currentMood='neutral',portraitRevision=0
+ loadCharacter()
  function express(event){
   const {mood,line}=character.speak(event)
   $('voice').textContent=line
@@ -43,16 +49,17 @@ async function game(){
  const decision=createDecisionEffect($('decision-effect'))
  let storage
  try{storage=window.localStorage}catch{}
- const ledger=createLedger(storage)
+ const opponentLedgers=new Map()
+ function getLedger(id){if(!opponentLedgers.has(id))opponentLedgers.set(id,createLedger(storage,characterCatalog[id].short,id));return opponentLedgers.get(id)}
+ let ledger=getLedger(characterId)
  const tally=()=>{const [w,l,d]=ledger.data.count;return w+'승 '+l+'패 '+d+'무'}
  const showPointReport=pointReport()
  function report(row){
   if(decisionBusy)return
   clearTimeout(timer)
-  showPointReport({row,mine:ledger.data.mine,count:ledger.data.count,rows:ledger.data.rows,other:'유나',saved:ledger.saved,next:s.phase==='end'?start:null,nextLabel:ledger.over()?'100P로 다시 대결':'다음 판',reset:()=>{ledger.reset();render();report()}})
+  showPointReport({row,mine:ledger.data.mine,count:ledger.data.count,rows:ledger.data.rows,other:title[1],saved:ledger.saved,next:s.phase==='end'?start:null,nextLabel:ledger.over()?'100P로 다시 대결':'다음 판',reset:()=>{ledger.reset();render();report()}})
  }
  $('record').onclick=()=>report()
- const title=['나','유나']
  const board=createBoardUI({e,art,getSkin:()=>cardSkin,getRules:()=>rules})
  const {fitCards,card}=board
  const coreAct=(s,x)=>{const r=contract.resolve(s,contract.actor(s),contract.action(s,x));if(r.ok)act(s,r.x)}
@@ -62,7 +69,7 @@ async function game(){
   const last=s.log.at(-1)||'',ruleEvent=s.events.at(-1)||''
   $('log').textContent=ruleEvent|| (last.includes('획득')?last.split(' · ').at(-1):'')
   $('buttons').replaceChildren()
-  $('status').textContent=s.result||(s.phase==='total'?'총통 · 계속할까요?':s.phase==='gukjin'?'국진패 용도를 선택하세요':pick?'맞출 바닥패를 선택하세요':s.phase==='draw'?'패를 뒤집습니다':s.turn?'유나 차례':s.phase==='go'?'고를 부를까요?':'내 차례')+(s.phase!=='end'&&s.carry?' · 나가리 ×'+2**s.carry:'')+(s.phase!=='end'&&ruleEvent?' · '+ruleEvent.split(' · ')[0]:'')
+  $('status').textContent=(s.result?s.result.replace(/^유나 승리/,title[1]+' 승리'):'')||(s.phase==='total'?'총통 · 계속할까요?':s.phase==='gukjin'?'국진패 용도를 선택하세요':pick?'맞출 바닥패를 선택하세요':s.phase==='draw'?'패를 뒤집습니다':s.turn?title[1]+' 차례':s.phase==='go'?'고를 부를까요?':'내 차례')+(s.phase!=='end'&&s.carry?' · 나가리 ×'+2**s.carry:'')+(s.phase!=='end'&&ruleEvent?' · '+ruleEvent.split(' · ')[0]:'')
   $('record').textContent=tally()+' · 포인트 내역 ›'
   if(decisionBusy){$('status').textContent='고 · 스톱 선언';fitCards();return}
   if(s.phase==='end'){
@@ -233,7 +240,27 @@ async function game(){
  $('new').onclick=()=>{unlockAudio();start()}
  const settings=$('settings'),form=$('rule-form');mountRuleSettings($('shared-rule-fields'))
  function fillSettings(values){fillRuleSettings(form,values)}
- $('settings-open').onclick=()=>{if(decisionBusy)return;fillSettings(rules);$('personality').value=personality;$('card-skin').value=cardSkin;clearTimeout(timer);settings.showModal()}
+ const choices=$('character-choices'),profileSelect=$('personality')
+ let draftId=characterId,draftProfiles={}
+ function setDraft(id){
+  draftId=normalizeCharacter(id)
+  const c=characterCatalog[draftId]
+  for(const input of choices.querySelectorAll('input'))input.checked=input.value===draftId
+  profileSelect.replaceChildren(...c.profiles.map(key=>new Option(characterProfiles[key].label,key)))
+  profileSelect.value=characterProfile(draftId,draftProfiles[draftId]||savedPersonality(draftId))
+ }
+ for(const [id,c] of Object.entries(characterCatalog)){
+  const label=document.createElement('label');label.className='opponent-choice'
+  const radio=document.createElement('input');radio.type='radio';radio.name='opponent';radio.value=id
+  const img=document.createElement('img');img.src=c.art.neutral;img.alt=''
+  const details=document.createElement('span');const name=document.createElement('strong');name.textContent=c.name
+  const type=document.createElement('small');type.textContent=characterProfiles[c.defaultProfile].label
+  details.append(name,type);label.append(radio,img,details);choices.append(label)
+  radio.onchange=()=>{draftProfiles[draftId]=profileSelect.value;setDraft(id)}
+ }
+ profileSelect.onchange=()=>{draftProfiles[draftId]=profileSelect.value}
+
+ $('settings-open').onclick=()=>{if(decisionBusy)return;fillSettings(rules);draftProfiles={[characterId]:personality};setDraft(characterId);$('card-skin').value=cardSkin;clearTimeout(timer);settings.showModal()}
  $('settings-close').onclick=()=>settings.close()
  $('gallery-open').onclick=()=>{
   settings.close()
@@ -247,8 +274,10 @@ async function game(){
   e.preventDefault()
   rules=options(readRuleSettings(form,defaults))
   cardSkin=$('card-skin').value==='anime'?'anime':'classic'
-  if($('personality').value!==personality){character.setProfile($('personality').value);personality=character.profile}
-  try{localStorage.setItem('moonlit-rules-v10',JSON.stringify(rules));localStorage.setItem('moonlit-character-v12',personality);localStorage.setItem('moonlit-card-skin-v13',cardSkin)}catch{}
+  const nextId=normalizeCharacter(draftId),nextProfile=characterProfile(nextId,profileSelect.value)
+  if(nextId!==characterId){characterId=nextId;loadCharacter();ledger=getLedger(characterId)}
+  personality=nextProfile;character=createCharacter(personality,Math.random,characterId)
+  try{localStorage.setItem('moonlit-opponent-v17',characterId);localStorage.setItem('moonlit-rules-v10',JSON.stringify(rules));localStorage.setItem(profileKey(characterId),personality);localStorage.setItem('moonlit-card-skin-v13',cardSkin)}catch{}
   settings.close();start()
  }
  settings.addEventListener('close',()=>render())

@@ -40,8 +40,8 @@ function pointReport(){
    const info=document.createElement('p');info.textContent=r.line+(r.capped?' · 잔액 한도 적용':'')
    d.append(label,info)
   }
-  if(reset&&!row&&rows.length)add('button','전적과 포인트 초기화','reset').onclick=()=>{
-   if(confirm('모든 전적을 지우고 양쪽 모두 100P로 초기화할까요?')){reset()}
+  if(reset&&!row&&rows.length)add('button','이 상대의 전적과 포인트 초기화','reset').onclick=()=>{
+   if(confirm('이 상대와의 전적을 지우고 양쪽 모두 100P로 초기화할까요?')){reset()}
   }
   if(!box.open)box.showModal()
   box.scrollTop=0

@@ -30,6 +30,7 @@ function onlineModel(e){
   const lead=firstLead(o,now,n),starter=lead?lead.starter:Math.floor(Math.random()*n)
   const m={lead,rev:0,round:1,balance:Array(n).fill(100),count:Array(n+1).fill(0),rows:[],ready:Array(n).fill(false),bonusCount:0,settled:false,deadline:now+30000,carry:0}
   if(list)m.players=list
+  if(n>2)m.records=Array.from({length:n},()=>[0,0,0,0])
   if(n===4){
    m.four=true;m.rules=o;m.sale={brightPrice:[1,2,3].includes(opt.sale?.brightPrice)?opt.sale.brightPrice:1,sellDouble:opt.sale?.sellDouble!==false};m.spectated=Array(4).fill(0);m.voluntary=null;m.leader=null;m.starterId=null;m.s=null
    startFour(m,now,starter,lead?LEAD_DELAY:0);return m
@@ -61,7 +62,7 @@ function onlineModel(e){
  function finishJoin(m,sitter,forced,now){
   const round=makeTable(e).settle(m.join.pre,sitter,forced,m.sale)
   if(round.price)pay(m,sitter,round.payers.map(i=>({seat:i,payer:i,points:round.price,factors:[]})),'광팔기 '+round.price+'P씩','sell')
-  m.voluntary=forced?null:sitter;m.spectated[sitter]++
+  m.voluntary=forced?null:sitter
   m.table={sitter,forced,price:round.price,sold:round.sellCards.length,choices:m.join.choices,order:m.join.pre.order,dealer:m.join.pre.starter}
   const s=e.deal(m.rules,round.starter,m.carry,round.prepared);s.seats=round.seats.slice();s.online=true
   m.s=s;m.join=null;m.aiAt=now+DEAL_DELAY;m.deadline=now+30000
@@ -90,7 +91,15 @@ function onlineModel(e){
   if(s.phase==='end'&&!m.settled){
    const winner=id(s.winner??null),set=s.settlement?{...s.settlement,dokbak:id(s.settlement.dokbak??null),payments:(s.settlement.payments||[]).map(p=>({...p,seat:id(p.seat),payer:id(p.payer)}))}:null
    pay(m,winner,set?.payments||[],s.saleEnded?'광팔기 · 포인트 소진':winner===null?'나가리 · 다음 판 ×'+2**policy.carry(s):set?(set.label||'기본')+' '+set.points+'점':'포인트 소진','round',set)
-   if(!s.saleEnded)m.count[winner??people(m)]++
+   if(m.four)m.rows[0].sitter=m.table.sitter
+   if(!s.saleEnded){
+    m.count[winner??people(m)]++
+    for(let i=0;i<people(m);i++){
+     const spectating=m.four&&!s.seats.includes(i)
+     m.records[i][spectating?3:winner===null?2:winner===i?0:1]++
+     if(spectating)m.spectated[i]++
+    }
+   }
    m.settled=true;m.carry=s.saleEnded?0:policy.carry(s)
    if(m.four){m.starterId=id(s.starter);m.leader=winner??m.starterId}
   }
@@ -117,9 +126,9 @@ function onlineModel(e){
   const s=m.s
   if(!s||s.phase!=='end') return ''
   if(s.saleEnded)return s.result
-  if(s.winner==null)return '나가리 · 무승부'
+  if(s.winner==null)return (m.four&&seatOf(m,id)<0?'관전 · ':'')+'나가리 · 무승부'
   const w=idOf(m,s.winner)
-  if(people(m)>2)return (w===id?'내 승리':nameOf(m,w)+' 승리')+(s.settlement?' · '+s.settlement.points+'점':'')
+  if(people(m)>2)return (m.four&&seatOf(m,id)<0?'관전 · ':'')+(w===id?'내 승리':nameOf(m,w)+' 승리')+(s.settlement?' · '+s.settlement.points+'점':'')
   return (s.winner===id?'내 승리':'상대 승리')+(s.settlement?' · '+s.settlement.points+'점':'')+(s.settlement?.label==='기권'?' · 기권':'')
  }
  // Keep public motion events separate from authoritative game state. Only cards
@@ -154,17 +163,18 @@ function onlineModel(e){
  function joinView(m,id){
   const pre=m.join.pre
   return {phase:'join',four:true,me:id,rev:m.rev,round:m.round,deadline:m.deadline,ready:m.ready,lead:m.lead||null,
-   players:m.players.map((p,i)=>({name:p.name,ai:!!p.ai,level:p.ai?levelOf(m,i):null})),table:{me:id,names:m.players.map(p=>p.name),balance:m.balance,count:m.count,rows:m.rows||[],spectated:m.spectated},
+   players:m.players.map((p,i)=>({name:p.name,ai:!!p.ai,level:p.ai?levelOf(m,i):null})),table:{me:id,names:m.players.map(p=>p.name),balance:m.balance,count:m.count,rows:m.rows||[],spectated:m.spectated,records:m.records},
    join:{order:pre.order,dealer:pre.starter,asking:asking(m),choices:m.join.choices,must:m.voluntary,hand:copy(pre.hands[id]),fieldTop:copy(pre.field[0]),fieldCount:pre.field.length,sale:m.sale},carry:m.carry,motion:null}
  }
  function snapshot(m,id){
   if(m.join)return joinView(m,id)
   const s=m.s,k=seatOf(m,id),spectator=k<0
   const view={...contract.board(s,spectator?0:k),rev:m.rev,round:m.round,count:m.count,rows:m.rows||[],ready:m.ready,settled:m.settled,deadline:m.deadline,result:result(m,id),winner:s.phase==='end'?(s.winner??null):null,matchOver:m.balance.includes(0),lead:m.lead||null,motion:viewMotion(m,spectator?-1:k)}
+  if(m.records)view.records=m.records
   view.balance=s.seats?s.seats.map(i=>m.balance[i]):m.balance
   if(spectator){view.hand=[];view.actions=[];view.spectator=true}
   if(m.players){view.size=people(m);view.players=(s.seats||m.players.map((_,i)=>i)).map(i=>({name:m.players[i].name,ai:!!m.players[i].ai,level:m.players[i].ai?levelOf(m,i):null}))}
-  if(m.four){view.me=id;view.table={me:id,names:m.players.map(p=>p.name),balance:m.balance,count:m.count,rows:m.rows||[],spectated:m.spectated,...m.table}}
+  if(m.four){view.me=id;view.table={me:id,names:m.players.map(p=>p.name),balance:m.balance,count:m.count,rows:m.rows||[],spectated:m.spectated,records:m.records,...m.table}}
   return view
  }
  function nextRound(m,now){
@@ -259,6 +269,7 @@ function onlineModel(e){
  }
  function restore(raw){
   const m=copy(raw);m.rows??=[]
+  if((m.players?.length||0)>2&&!Array.isArray(m.records))throw Error('이전 온라인 대전 버전은 복구할 수 없습니다.')
   if(!m.s)return m
   const s=m.s
   // JSON persistence loses object identity. Restore links used by the engine.

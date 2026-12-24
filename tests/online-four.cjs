@@ -55,7 +55,7 @@ for(let g=0;g<40;g++){
    if(step%2===0)m=model.restore(m)
   }
   const t=m.table;sits+=t.forced?0:1;forced+=t.forced?1:0;if(t.price)sells++;musts+=Object.values(t.choices).filter(c=>c==='must').length
-  assert(!m.s.seats.includes(t.sitter));assert.equal(m.spectated.reduce((a,b)=>a+b),r+1)
+  assert(!m.s.seats.includes(t.sitter));assert.equal(m.spectated.reduce((a,b)=>a+b),m.count.reduce((a,b)=>a+b,0))
   if(m.voluntary!=null)assert.equal(m.voluntary,t.sitter)
   const sitterBefore=m.balance[t.sitter]
   verifyPlay(m)
@@ -69,6 +69,9 @@ for(let g=0;g<40;g++){
    if(step%6===0){m=model.restore(m);verifyPlay(m);spectatorViews++}
   }
   verifyPlay(m);assert(m.settled);rounds++
+  const completed=m.count.reduce((a,b)=>a+b,0)
+  for(let id=0;id<4;id++){assert.equal(m.records[id].reduce((a,b)=>a+b,0),completed);assert.equal(m.records[id][0],m.count[id]);assert.equal(m.records[id][3],m.spectated[id]);assert.deepEqual(model.snapshot(m,id).table.records,m.records)}
+  assert.equal(m.spectated.reduce((a,b)=>a+b,0),completed)
   if(!m.s.saleEnded)assert.equal(m.balance[t.sitter],sitterBefore,'the player sitting out neither pays nor collects')
   m.players.forEach((p,i)=>assert.equal(m.ready[i],!!p.ai))
   const humans=m.players.map((p,i)=>p.ai?null:i).filter(i=>i!==null),round=m.round

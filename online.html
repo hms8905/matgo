@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>달빛맞고 V26 · 온라인</title>
-<link rel="stylesheet" href="src/style.css?v=24">
-<link rel="stylesheet" href="src/online/style.css?v=26">
+<title>달빛맞고 V27 · 온라인</title>
+<link rel="stylesheet" href="src/style.css?v=27">
+<link rel="stylesheet" href="src/online/style.css?v=27">
 </head>
 <body class="online-page">
 <main class="online-shell">
-<header><div class="brand"><span>☾</span><div><h1>달빛맞고 <small>온라인</small></h1><small>실시간 1:1 친선 대전</small></div></div><nav><button id="guide" aria-pressed="false" hidden>패 표시</button><button id="sound" aria-pressed="true" hidden>효과음 켜짐</button><a class="online-back" href="index.html?v=20">싱글 플레이</a></nav></header>
+<header><div class="brand"><span>☾</span><div><h1>달빛맞고 <small>온라인</small></h1><small>실시간 맞고 · 고스톱 대전</small></div></div><nav><button id="guide" aria-pressed="false" hidden>패 표시</button><button id="sound" aria-pressed="true" hidden>효과음 켜짐</button><a class="online-back" href="index.html?v=27">싱글 플레이</a></nav></header>
 <section id="maintenance" class="online-panel waiting-panel" aria-labelledby="maintenance-title">
  <img src="assets/expressions/worried.webp" alt="">
  <div>
@@ -18,7 +18,7 @@
   <p>현재 온라인 대전 기능을 일시적으로 점검하고 있습니다.</p>
   <p>맞고, 3인·4인 고스톱의 싱글 플레이는 정상적으로 이용하실 수 있습니다.</p>
   <p>이용에 불편을 드려 죄송합니다.</p>
-  <a class="online-back" href="index.html?v=26">싱글 플레이로 돌아가기</a>
+  <a class="online-back" href="index.html?v=27">싱글 플레이로 돌아가기</a>
  </div>
 </section>
 <section id="lobby" class="online-panel" hidden>
@@ -49,21 +49,21 @@
 <dialog id="four-join" class="four-join" aria-labelledby="four-join-title"><h2 id="four-join-title">4인 고스톱 · 참가 여부</h2><div id="four-join-body"></div><div id="four-join-actions" class="four-join-actions"></div></dialog>
 <dialog id="box"><form method="dialog"><button>닫기</button></form><div id="history"></div></dialog>
 <div id="online-motion" aria-hidden="true"></div>
-<script src="src/engine.js?v=21"></script>
-<script src="assets/hwatu-art.js"></script><script src="assets/hwatu-classic.js"></script><script src="src/cards.js"></script><script src="src/core/settlement.js?v=16.1"></script>
-<script src="src/core/match-view.js?v=16.1"></script>
-<script src="src/components/board.js?v=24"></script>
-<script src="src/components/settings.js?v=21"></script>
-<script src="src/components/special.js?v=18"></script>
-<script src="src/components/report.js?v=24"></script>
-<script src="src/components/gallery.js?v=16.1"></script>
-<script src="src/effects/sound.js?v=16.1"></script>
-<script src="src/effects/motion.js?v=20"></script>
-<script src="src/effects/deal.js?v=23"></script>
-<script src="src/effects/decision.js?v=16.1"></script>
-<script src="src/core/lead-draw.js?v=21"></script><script src="src/components/lead-draw.js?v=21"></script>
-<script src="src/core/four-table.js?v=25"></script>
-<script src="src/online/model.js?v=26"></script>
+<script src="src/engine.js?v=27"></script>
+<script src="assets/hwatu-art.js?v=27"></script><script src="assets/hwatu-classic.js?v=27"></script><script src="src/cards.js?v=27"></script><script src="src/core/settlement.js?v=27"></script>
+<script src="src/core/match-view.js?v=27"></script>
+<script src="src/components/board.js?v=27"></script>
+<script src="src/components/settings.js?v=27"></script>
+<script src="src/components/special.js?v=27"></script>
+<script src="src/components/report.js?v=27"></script>
+<script src="src/components/gallery.js?v=27"></script>
+<script src="src/effects/sound.js?v=27"></script>
+<script src="src/effects/motion.js?v=27"></script>
+<script src="src/effects/deal.js?v=27"></script>
+<script src="src/effects/decision.js?v=27"></script>
+<script src="src/core/lead-draw.js?v=27"></script><script src="src/components/lead-draw.js?v=27"></script>
+<script src="src/core/four-table.js?v=27"></script>
+<script src="src/online/model.js?v=27"></script>
 <script>if(location.protocol==='file:')document.getElementById('notice').textContent='온라인 대전은 웹 주소(HTTPS 또는 localhost)로 열어주세요. 싱글 플레이는 계속 오프라인으로 이용할 수 있습니다.'</script>
 <script type="module">
  // Firebase 규칙 게시 및 접속 검증 후 false로 변경하면 온라인 대전 재개.
@@ -71,7 +71,7 @@
  if (!ONLINE_MAINTENANCE) {
   document.getElementById('maintenance').hidden = true;
   for (const id of ['lobby', 'notice', 'guide', 'sound']) document.getElementById(id).hidden = false;
-  import('./src/online/main.js?v=26').catch(() => {
+  import('./src/online/main.js?v=27').catch(() => {
    document.getElementById('notice').textContent = '온라인 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.';
   });
  }

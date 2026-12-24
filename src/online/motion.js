@@ -28,11 +28,11 @@ export function onlineMotion({art,cards,element,sounds,names}){
   document.querySelectorAll('#match .motion-target').forEach(el=>el.classList.remove('motion-target'))
  }
  function duration(f){return f.kind==='shake'?640:f.kind==='bomb'?590:f.kind==='draw'?490:f.moves.length?410:0}
- function special(f,seat){
+ function special(f,seat,labels){
   const words=(f.events||[]).join(' ')
   let title=f.kind==='shake'?'흔들기 ×2':f.kind==='bomb'?'폭탄 ×2':/자뻑/.test(words)?'자뻑 회수':/뻑 회수/.test(words)?'뻑 회수':/뻑 ·/.test(words)?'뻑!':/따닥/.test(words)?'따닥!':/쪽/.test(words)?'쪽!':/쓸/.test(words)?'쓸!':null
   if(!title)return false
-  fx.replaceChildren();const strong=document.createElement('strong');strong.textContent=(f.seat===seat?'나':names().length>2?names()[f.seat]||'상대':'상대')+' · '+title;fx.append(strong)
+  fx.replaceChildren();const strong=document.createElement('strong');strong.textContent=(f.seat===seat?'나':labels.length>2?labels[f.seat]||'상대':'상대')+' · '+title;fx.append(strong)
   if(f.kind==='shake'&&f.reveal?.length){const row=document.createElement('div');row.className='reveal-cards';for(const c of f.reveal){if(!cards[c.id])continue;const img=document.createElement('img');img.src=art(cards[c.id]);img.alt='';row.append(img)}fx.append(row)}
   fx.className='special-effect '+(f.kind==='bomb'?'bomb-effect':f.kind==='shake'?'shake-effect':'');fx.hidden=false;fx.dataset.kind=f.kind
   return true
@@ -42,11 +42,11 @@ export function onlineMotion({art,cards,element,sounds,names}){
   return flights.fly({src:art(cards[move.id]),from:old||fromFallback,target,to:toFallback,via,duration:d,delay:move.from==='field'&&move.to.startsWith('pile')?Math.min(150,d*.26):0,flip:move.from==='deck'||!old&&move.from.startsWith('hand')})
  }
  async function run(previous,next,render){
-  const token=generation,frames=next.motion?.rev===next.rev?next.motion.frames:[]
+  const token=generation,frames=next.motion?.rev===next.rev?next.motion.frames:[],self=next.spectator?-1:next.seat,labels=names(next)
   const showLead=async(count,self)=>{
    const lead=next.lead
    if(lead&&Array.isArray(lead.picks)&&lead.picks.length===count&&lead.picks.every(id=>cards[id]?.m)&&typeof showLeadDraw==='function'){
-    await showLeadDraw({result:lead,names:next.players?next.players.map(p=>p.name):names(),cards,art,self})
+    await showLeadDraw({result:lead,names:labels,cards,art,self})
    }
   }
   // 4 players: each round opens with the join phase (lead draw first on a fresh match);
@@ -70,14 +70,14 @@ export function onlineMotion({art,cards,element,sounds,names}){
     // Older hosts used kind='go' for either choice. A real GO increases the count.
     const type=f.kind==='stop'||f.board.go[f.seat]===previous.go[f.seat]?'stop':'go'
     render({...next,...f.board,phase:'motion',actions:[],pending:f.board.pending},true)
-    await decision.show(decisionNotice(type,f.seat,next.seat,names(),f.board.go,0))
+    await decision.show(decisionNotice(type,f.seat,self,labels,f.board.go,0))
     continue
    }
    if(reduced())continue
    const before=collect(),size=handSize()
    const n=next.handCounts.length,fallback=new Map(['deck','field',...Array.from({length:n},(_,k)=>['hand'+k,'pile'+k]).flat()].map(z=>[z,anchor(z,next.seat,size,n)]))
    render({...next,...f.board,phase:'motion',actions:[],pending:f.board.pending},true)
-   const shown=special(f,next.seat),d=duration(f),via=anchor('field',next.seat,size)
+   const shown=special(f,self,labels),d=duration(f),via=anchor('field',next.seat,size)
    if(!d&&!shown)continue
    if(f.kind==='bomb'||f.kind==='shake')sounds.specialSound(f.kind==='bomb');else if(f.moves.length)sounds.sound(f.moves.some(x=>x.to.startsWith('pile')))
    const flights=f.moves.map(x=>{

@@ -2,8 +2,8 @@ async function game(){
  const $=id=>document.getElementById(id)
  const mode=new URLSearchParams(location.search).get('mode'),four=mode==='four',three=four||mode==='gostop',playerCount=three?3:2
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
- $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=20':'?mode=gostop&v=20';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=20':'?mode=four&v=20'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V26 · 4인':'달빛고스톱 V26';$('online-link').hidden=true}
+ $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=27':'?mode=gostop&v=27';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=27':'?mode=four&v=27'
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V27 · 4인':'달빛고스톱 V27';$('online-link').hidden=true}
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)
  const {deal,act,ai,aiGo,aiGukjin,score,cards,defaults,options,special,specialForCard,remaining}=e
@@ -87,7 +87,7 @@ async function game(){
  function render(){
   clearTimeout(timer)
   if(starting||!s)return
-  const view=contract.board(s,0);if(spectator()){view.hand=[];view.actions=[]}
+  const view=contract.board(s,0);if(spectator()){view.hand=[];view.actions=[];view.spectator=true}
   if(four){$('four-summary').hidden=false;$('four-summary').textContent=roundInfo?allNames[roundInfo.sitter]+' · '+(roundInfo.forced?'광팔기 '+roundInfo.sellCards.length+'장 · '+roundInfo.price+'P씩':'자진 포기')+' · '+ledger.data.balance[roundInfo.sitter]+'P'+(spectator()?' · 관전 중':''):'4인 대기';if(spectator()&&!dealing&&s.phase!=='end'){const skip=document.createElement('button');skip.type='button';skip.id='skip-spectator';skip.textContent='이번 판 스킵';skip.onclick=skipSpectator;$('four-summary').append(' ',skip)}}
   const {mine,pick,actions}=board.render({...view,balance:balances()},{names:title,difficulty:three?title.map((_,k)=>aiIds[k]?levelOfId(aiIds[k]):null):rules.difficulty,locked:decisionBusy||dealing||spectator(),onReport:()=>report()})
   if(spectator())$('hand').innerHTML='<span class="spectator-hand">'+title[0]+' 손패 '+s.hand[0].length+'장 · 관전 중</span>';

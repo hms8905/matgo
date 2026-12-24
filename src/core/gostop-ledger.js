@@ -39,6 +39,7 @@ function createGostopLedger(storage,names=['나','유나','카이'],opts={}){
   sync(s);processed.add(s)
   const seats=s.seats||ids,winner=s.winner==null?null:seats[s.winner],settle=s.settlement?{...s.settlement,dokbak:s.settlement.dokbak==null?null:seats[s.settlement.dokbak],payments:(s.settlement.payments||[]).map(p=>({...p,seat:seats[p.seat],payer:seats[p.payer]}))}:null
   const row=apply(winner,settle?.payments||[],s.saleEnded?'광팔기 · 포인트 소진':winner===null?'나가리 · 다음 판 ×'+2**policy.carry(s):settle?(settle.label||'기본')+' '+settle.points+'점':'포인트 소진', 'round',settle)
+  if(size===4&&!seats.includes(0))row.spectator=true
   if(!s.saleEnded&&!seats.includes(0))data.spectated++;else if(!s.saleEnded)data.count[winner===null?2:winner===0?0:1]++;data.starter=seats[s.starter]??data.starter;data.leader=winner??data.starter;data.carry=s.saleEnded?0:policy.carry(s);save();return row
  }
  function sell(round){

@@ -26,11 +26,11 @@
           ".validate": "newData.isString() && newData.val().length <= 3000"
         },
         "status": {
-          ".write": "auth != null && data.parent().exists() && data.parent().child('host').val() === auth.uid && newData.exists() && ((newData.val() === 'switching' && data.val() === 'waiting' && !data.parent().child('guest').exists()) || (newData.val() === 'waiting' && data.val() === 'switching') || (newData.val() === 'playing' && data.val() === 'waiting' && (data.parent().child('guest').exists() || data.parent().child('size').val() >= 3)) || newData.val() === 'ended')",
+          ".write": "auth != null && data.parent().exists() && data.parent().child('host').val() === auth.uid && newData.exists() && ((newData.val() === 'switching' && data.val() === 'waiting' && !data.parent().child('guest').exists()) || (newData.val() === 'waiting' && data.val() === 'switching') || (newData.val() === 'playing' && data.val() === 'waiting' && (data.parent().child('guest').exists() || data.parent().child('size').val() >= 3)) || (newData.val() === 'waiting' && data.val() === 'playing' && !root.child('views').child($code).exists()) || newData.val() === 'ended')",
           ".validate": "newData.val() === 'waiting' || newData.val() === 'switching' || newData.val() === 'playing' || newData.val() === 'ended'"
         },
         "guest": {
-          ".write": "auth != null && !data.exists() && newData.exists() && data.parent().child('status').val() === 'waiting' && data.parent().child('host').val() !== auth.uid && newData.child('uid').val() === auth.uid && data.parent().child('guest2').child('uid').val() !== auth.uid && data.parent().child('guest3').child('uid').val() !== auth.uid",
+          ".write": "auth != null && ((!data.exists() && newData.exists() && data.parent().child('status').val() === 'waiting' && data.parent().child('host').val() !== auth.uid && newData.child('uid').val() === auth.uid && data.parent().child('guest2').child('uid').val() !== auth.uid && data.parent().child('guest3').child('uid').val() !== auth.uid) || (data.exists() && !newData.exists() && data.parent().child('status').val() === 'waiting' && (data.child('uid').val() === auth.uid || (data.parent().child('host').val() === auth.uid && !root.child('presence').child($code).child(data.child('uid').val()).exists()))))",
           ".validate": "newData.hasChildren(['uid','name'])",
           "uid": {
             ".validate": "newData.isString() && newData.val().length <= 128"
@@ -43,7 +43,7 @@
           }
         },
         "guest2": {
-          ".write": "auth != null && !data.exists() && newData.exists() && data.parent().child('status').val() === 'waiting' && data.parent().child('host').val() !== auth.uid && newData.child('uid').val() === auth.uid && data.parent().child('size').val() >= 3 && data.parent().child('guest').child('uid').val() !== auth.uid && data.parent().child('guest3').child('uid').val() !== auth.uid",
+          ".write": "auth != null && ((!data.exists() && newData.exists() && data.parent().child('status').val() === 'waiting' && data.parent().child('host').val() !== auth.uid && newData.child('uid').val() === auth.uid && data.parent().child('size').val() >= 3 && data.parent().child('guest').child('uid').val() !== auth.uid && data.parent().child('guest3').child('uid').val() !== auth.uid) || (data.exists() && !newData.exists() && data.parent().child('status').val() === 'waiting' && (data.child('uid').val() === auth.uid || (data.parent().child('host').val() === auth.uid && !root.child('presence').child($code).child(data.child('uid').val()).exists()))))",
           ".validate": "newData.hasChildren(['uid','name'])",
           "uid": {
             ".validate": "newData.isString() && newData.val().length <= 128"
@@ -56,7 +56,7 @@
           }
         },
         "guest3": {
-          ".write": "auth != null && !data.exists() && newData.exists() && data.parent().child('status').val() === 'waiting' && data.parent().child('host').val() !== auth.uid && newData.child('uid').val() === auth.uid && data.parent().child('size').val() >= 4 && data.parent().child('guest').child('uid').val() !== auth.uid && data.parent().child('guest2').child('uid').val() !== auth.uid",
+          ".write": "auth != null && ((!data.exists() && newData.exists() && data.parent().child('status').val() === 'waiting' && data.parent().child('host').val() !== auth.uid && newData.child('uid').val() === auth.uid && data.parent().child('size').val() >= 4 && data.parent().child('guest').child('uid').val() !== auth.uid && data.parent().child('guest2').child('uid').val() !== auth.uid) || (data.exists() && !newData.exists() && data.parent().child('status').val() === 'waiting' && (data.child('uid').val() === auth.uid || (data.parent().child('host').val() === auth.uid && !root.child('presence').child($code).child(data.child('uid').val()).exists()))))",
           ".validate": "newData.hasChildren(['uid','name'])",
           "uid": {
             ".validate": "newData.isString() && newData.val().length <= 128"

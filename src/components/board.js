@@ -68,7 +68,7 @@ function createBoardUI({e,art,getSkin,getRules}){
   const sorted=a=>a.slice().sort((a,b)=>a.id-b.id),actions=mine?v.actions:[],byMonth=new Map(actions.filter(a=>a.month&&['shake','bomb'].includes(a.type)).map(a=>[a.month,a.type])),groups=new Map()
   for(const c of sorted(v.field)){if(!groups.has(c.m))groups.set(c.m,[]);groups.get(c.m).push(c)}
   $('field').innerHTML=[...groups.values()].map(group=>{
-   const m=Number(group[0].m),owner=v.ppukOwners?.[m],stack=group.length===3&&owner!==undefined,ownerLabel=owner===-1?'바닥 뻑':owner===i?'내 뻑':escape(names[owner]||'상대')+' 뻑',extras=v.ppukBonuses?.[m]||[]
+   const m=Number(group[0].m),owner=v.ppukOwners?.[m],stack=group.length===3&&owner!==undefined,ownerLabel=owner===-1?'바닥 뻑':owner===i&&!v.spectator?'내 뻑':escape(names[owner]||'상대')+' 뻑',extras=v.ppukBonuses?.[m]||[]
    return '<div class="field-group'+(stack?' ppuk-stack':'')+'"'+(stack?' title="'+m+'월 '+ownerLabel+' 3장"':'')+'>'+[...group,...extras].map(c=>{const ok=pick&&v.pending?.a.some(x=>x.id===c.id);return card(c,ok,ok)}).join('')+(stack?'<span class="ppuk-marker">'+ownerLabel+'</span>':'')+'</div>'
   }).join('')+(v.pending?'<div class="field-group">'+card(v.pending.c,false,true)+'</div>':'')
   $('hand').innerHTML=sorted(v.hand).map(c=>card(c,mine,mine&&(!c.m||v.field.some(f=>f.m===c.m)),byMonth.get(c.m))).join('')+Array.from({length:v.credits[i]},()=>mine?'<button type="button" class="card bomb-card" data-bomb-draw aria-label="폭탄패 사용, 덱에서 한 장 뒤집기"><b>폭탄패</b><small>뒤집기</small></button>':'<span class="card bomb-card"><b>폭탄패</b></span>').join('')

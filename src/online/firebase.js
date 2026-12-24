@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'
 import {getAuth,setPersistence,browserSessionPersistence,signInAnonymously} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'
-import {getDatabase,ref,get,set,update,remove,onValue,onDisconnect,query,orderByChild,startAt,limitToFirst,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js'
-import {firebaseConfig} from './config.js'
+import {getDatabase,ref,get,set,update,remove,onValue,onDisconnect,query,orderByChild,startAt,limitToFirst,serverTimestamp,runTransaction} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js'
+import {firebaseConfig} from './config.js?v=27'
 export async function connect(){
  const app=initializeApp(firebaseConfig),auth=getAuth(app)
  await setPersistence(auth,browserSessionPersistence)
@@ -33,6 +33,28 @@ export async function connect(){
   }
   throw new Error('다른 사람이 먼저 참가했거나 방이 가득 찼어요.')
  }
+ // A pending guest owns only their own waiting slot; cancellation removes its presence too.
+ async function leaveWaiting(code){
+  const room=await read('rooms/'+code),slot=guestSlots.find(k=>room?.[k]?.uid===uid)
+  if(!room||room.status!=='waiting'||!slot)return false
+  try{
+   await patch({['rooms/'+code+'/'+slot]:null,['presence/'+code+'/'+uid]:null})
+   return true
+  }catch(err){
+   const latest=await read('rooms/'+code)
+   if(!latest||!guestSlots.some(k=>latest[k]?.uid===uid))return true
+   if(latest.status!=='waiting')return false
+   throw err
+  }
+ }
+ // Host inactivity sweep. The transaction and server rule both guard a reused slot.
+ async function releaseAbsent(code,slot,expectedUid){
+  if(!guestSlots.includes(slot))return false
+  const path='rooms/'+code+'/'+slot,guest=await read(path)
+  if(guest?.uid!==expectedUid)return false
+  const result=await runTransaction(R(path),current=>current?.uid===expectedUid?null:undefined,{applyLocally:false})
+  return result.committed
+ }
  const waitingQuery=()=>query(R('waiting'),orderByChild('created'),startAt(Date.now()-180000),limitToFirst(30))
  async function candidates(){
   const s=await get(waitingQuery()),a=[]
@@ -47,16 +69,17 @@ export async function connect(){
  async function presence(code){
   const p='presence/'+code+'/'+uid
   await onDisconnect(R(p)).remove();await write(p,true)
+  let active=true
   const unsub=listen('.info/connected',async up=>{
-   if(!up)return
-   try{await onDisconnect(R(p)).remove();await write(p,true)}catch{}
+   if(!up||!active)return
+   try{await onDisconnect(R(p)).remove();if(active)await write(p,true);else await onDisconnect(R(p)).cancel()}catch{}
   })
-  return async()=>{unsub();await onDisconnect(R(p)).cancel();await remove(R(p))}
+  return async(online=true)=>{active=false;unsub();if(online){await onDisconnect(R(p)).cancel();await remove(R(p))}}
  }
  async function cleanup(code,room){
   const values={['rooms/'+code]:null,['commands/'+code]:null,['views/'+code+'/'+uid]:null,['presence/'+code+'/'+uid]:null}
   for(const k of guestSlots)if(room?.[k]?.uid){values['views/'+code+'/'+room[k].uid]=null;values['presence/'+code+'/'+room[k].uid]=null}
   await patch(values)
  }
- return {uid,read,listen,write,patch,create,join,candidates,publishWait,clearWait,presence,cleanup}
+ return {uid,read,listen,write,patch,create,join,leaveWaiting,releaseAbsent,candidates,publishWait,clearWait,presence,cleanup}
 }

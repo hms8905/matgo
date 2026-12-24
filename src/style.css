@@ -375,3 +375,28 @@ aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a
 @keyframes lead-flip{from{opacity:0;transform:rotateY(80deg) translateY(8px)}to{opacity:1;transform:none}}
 @keyframes lead-glow{50%{box-shadow:0 0 18px #ffce86aa}}
 @media(prefers-reduced-motion:reduce){.lead-draw-seat,.lead-draw-seat.lead{animation:none}}
+/* Desktop single-player: fit the whole match in the viewport. The table fills the height
+   left under the header, cards scale with the viewport height as well as width, and the
+   rules move to the header button. Compact/mobile layouts and the online page are unchanged. */
+@media (min-width:901px) and (min-height:641px), (min-width:1201px){
+ body:not(.online-page){--card-size:clamp(34px,min(4.4vw,calc((100dvh - 540px) / 3)),66px)}
+ body:not(.online-page).four-mode{--card-size:clamp(34px,min(4.4vw,calc((100dvh - 580px) / 3)),66px)}
+ body:not(.online-page)>main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+ body:not(.online-page)>main>header{flex:none}
+ body:not(.online-page)>main>article{flex:1 0 auto;min-height:0}
+ body:not(.online-page) aside{min-height:0}
+ body:not(.online-page) .play-area{min-height:0}
+ body:not(.online-page) .hand{min-height:calc(var(--card-size) * 1.5 + 16px)}
+ body:not(.online-page) .field{min-height:calc(var(--card-size) * 1.5 + 24px)}
+ body:not(.online-page) #rules,body:not(.online-page) #gostop-rules{display:none}
+ body:not(.online-page) #rules-open{display:inline-block;min-width:34px}
+}
+/* Short desktop windows (laptops, 125% scaling): trim chrome around the table. */
+@media (min-width:901px) and (min-height:641px) and (max-height:820px), (min-width:1201px) and (max-height:820px){
+ body:not(.online-page)>main{padding-block:8px}body:not(.online-page)>main>header{padding-bottom:8px}
+ body:not(.online-page) .table{gap:6px;padding-block:10px}body:not(.online-page) .seat{gap:5px}
+ body:not(.online-page) .piles{min-height:0;padding:4px 7px}body:not(.online-page) .pile-cards{height:32px}body:not(.online-page) .pile .card{width:22px;margin-right:-11px}
+ body:not(.online-page) .play-area{padding-top:30px}body:not(.online-page) .deck-wrap{top:6px}
+ body:not(.online-page) #buttons button,body:not(.online-page) #buttons #again{font-size:15px;min-width:84px;padding:5px 16px}body:not(.online-page) #status{min-height:24px;padding:3px}
+ body:not(.online-page).four-mode .opponent-row #four-summary{padding:1px 6px}
+}

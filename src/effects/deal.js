@@ -37,7 +37,7 @@ function createDealMotion(layer,{flight=createCardFlight(layer),reduced=()=>matc
   root.classList.add('dealing-board')
   try{
   const get=id=>root.querySelector('#'+id),items=(node,selector,faceUp)=>Array.from(node?.querySelectorAll(selector)||[],element=>({element,faceUp}))
-  const others=Array.from({length:count},(_,i)=>i).filter(i=>i!==seat)
+  const others=Array.from({length:count-1},(_,k)=>(seat+1+k)%count)
   const groups=Array.from({length:count},(_,i)=>i===seat?items(get('hand'),'.card',true):items(get(others.indexOf(i)===0?'backs':'backs2'),'i',false))
   const first=Number.isInteger(starter)&&starter>=0&&starter<count?starter:0
   const hands=Array.from({length:count},(_,i)=>groups[(first+i)%count])

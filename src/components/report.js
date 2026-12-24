@@ -73,6 +73,6 @@ function gostopPointReport({row=null,data,names,saved,next,reset}){
  if(next)add('button',data.balance.includes(0)?'각 100P로 다시 대결':'다음 판','continue').onclick=()=>{box.close();next()}
  add('h3','최근 결산 30건')
  for(const r of data.rows){const d=add('details',''),l=document.createElement('summary'),p=document.createElement('p');l.textContent=r.n+'판 · '+(r.kind==='sell'?'광팔기':r.kind==='bonus'?'특수 보상':r.winner===null?'나가리':names[r.winner]+' 승리')+' · '+signed(r.delta);p.textContent=r.line+(r.details.length?' / '+r.details.map(describe).join(' / '):'');d.append(l,p)}
- if(!row&&data.rows.length)add('button','고스톱 전적과 포인트 초기화','reset').onclick=()=>{if(confirm('고스톱 기록을 지우고 각각 100P로 초기화할까요?'))reset()}
+ if(!row&&data.rows.length&&reset)add('button','고스톱 전적과 포인트 초기화','reset').onclick=()=>{if(confirm('고스톱 기록을 지우고 각각 100P로 초기화할까요?'))reset()}
  if(!box.open)box.showModal();box.scrollTop=0
 }

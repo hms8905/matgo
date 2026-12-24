@@ -30,3 +30,9 @@
  #online-side .online-notice{margin:0;padding:0 4px;font-size:10px;min-height:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 }
 @media(orientation:landscape) and (max-height:640px) and (max-width:1200px){.online-side-info{flex-direction:column;align-items:stretch}.online-side-info #timer{text-align:center}}
+/* 3인 고스톱 waiting room: seats and AI fill. */
+.waiting-players{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}
+.waiting-players li{padding:7px 11px;border:1px solid #856354;border-radius:9px;background:#2a2130}
+.waiting-players li.empty{color:#bfa995;border-style:dashed;background:transparent}
+.lobby-controls .room-size{margin:2px 0}
+#fill-start{background:linear-gradient(#ad4957,#7c253a);border-color:#e2a483}

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>달빛맞고 V22 · 온라인</title>
 <link rel="stylesheet" href="src/style.css?v=21.1">
-<link rel="stylesheet" href="src/online/style.css?v=16.1">
+<link rel="stylesheet" href="src/online/style.css?v=23">
 </head>
 <body class="online-page">
 <main class="online-shell">
@@ -15,17 +15,19 @@
  <div class="lobby-controls">
   <label for="nickname">닉네임</label><input id="nickname" maxlength="20" placeholder="닉네임 입력" autocomplete="nickname">
   <button id="auto" disabled><b>자동 매칭</b><span>대기 중인 플레이어와 대전</span></button>
+  <label class="setting-select room-size" for="room-size">친구 대전 인원<select id="room-size"><option value="2">1:1 맞고</option><option value="3">3인 고스톱 (빈자리 AI)</option></select></label>
   <button id="create" disabled><b>친구 대전 · 방 만들기</b><span>방 코드를 공유해 초대</span></button>
   <form id="join-form"><label for="room-code">방 코드</label><div class="join-row"><input id="room-code" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="8자리 코드"><button id="join" disabled>참가</button></div></form>
   <label class="setting-select">화투패 스타일<select id="card-skin"><option value="classic">전통 화투</option><option value="anime">애니메이션풍</option></select></label><button id="gallery-open" disabled>화투 도감</button>
-  <details id="room-rules"><summary>친구 대전 규칙</summary><div id="host-rules" class="shared-online-rules"></div></details>
+  <details id="room-rules"><summary id="room-rules-summary">친구 대전 규칙</summary><div id="host-rules" class="shared-online-rules"></div></details>
   <p class="online-note">무료 친선 대전 · 방장 브라우저에서 판정하며 랭킹·현금 거래는 지원하지 않습니다.</p>
  </div>
 </section>
 <section id="waiting" class="online-panel waiting-panel" hidden>
  <img src="assets/expressions/happy.webp" alt="">
  <div><p class="eyebrow">대전 대기실</p><h2 id="waiting-title">상대를 기다리는 중</h2><p id="waiting-message"></p>
- <p id="code-line">방 코드 <strong id="invite-code"></strong></p><button id="copy">코드 복사</button> <button id="cancel">대기 취소</button></div>
+ <ul id="waiting-players" class="waiting-players" hidden></ul>
+ <p id="code-line">방 코드 <strong id="invite-code"></strong></p><button id="copy">코드 복사</button> <button id="cancel">대기 취소</button> <button id="fill-start" hidden>빈자리 AI로 채우고 시작</button></div>
 </section>
 <section id="match" class="online-game" hidden>
  <article><aside id="online-side"><div class="online-side-info"><span id="match-round"></span><span id="match-code"></span><strong id="timer" aria-live="off"></strong><button id="record">포인트 내역</button><button id="exit">나가기</button></div></aside><section id="game-board" class="table" aria-label="맞고 경기"></section></article>
@@ -38,17 +40,17 @@
 <script src="src/engine.js?v=21"></script>
 <script src="assets/hwatu-art.js"></script><script src="assets/hwatu-classic.js"></script><script src="src/cards.js"></script><script src="src/core/settlement.js?v=16.1"></script>
 <script src="src/core/match-view.js?v=16.1"></script>
-<script src="src/components/board.js?v=18"></script>
+<script src="src/components/board.js?v=23"></script>
 <script src="src/components/settings.js?v=21"></script>
 <script src="src/components/special.js?v=18"></script>
-<script src="src/components/report.js?v=18"></script>
+<script src="src/components/report.js?v=23"></script>
 <script src="src/components/gallery.js?v=16.1"></script>
 <script src="src/effects/sound.js?v=16.1"></script>
 <script src="src/effects/motion.js?v=20"></script>
-<script src="src/effects/deal.js?v=20"></script>
+<script src="src/effects/deal.js?v=23"></script>
 <script src="src/effects/decision.js?v=16.1"></script>
 <script src="src/core/lead-draw.js?v=21"></script><script src="src/components/lead-draw.js?v=21"></script>
-<script src="src/online/model.js?v=21"></script>
+<script src="src/online/model.js?v=23"></script>
 <script>if(location.protocol==='file:')document.getElementById('notice').textContent='온라인 대전은 웹 주소(HTTPS 또는 localhost)로 열어주세요. 싱글 플레이는 계속 오프라인으로 이용할 수 있습니다.'</script>
-<script type="module" src="src/online/main.js?v=21"></script>
+<script type="module" src="src/online/main.js?v=23"></script>
 </body></html>

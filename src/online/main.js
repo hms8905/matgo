@@ -1,45 +1,75 @@
-import {onlineMotion} from './motion.js?v=21'
+import {onlineMotion} from './motion.js?v=23'
 const $=id=>document.getElementById(id)
-const e=engine(),model=onlineModel(e),policy=pointPolicy(),sounds=createGameSound()
-mountGameBoard($('game-board'));mountRuleSettings($('host-rules'))
+// 2 seats: 1:1 맞고. 3 seats: 고스톱 (friend rooms; empty seats can be filled by the host's AI).
+const engines={2:engine(),3:engine(3)},models={2:onlineModel(engines[2]),3:onlineModel(engines[3])}
+let e=engines[2],model=models[2],size=2
+const policy=pointPolicy(),sounds=createGameSound()
+const guestSlots=['guest','guest2','guest3'],aiNames=['유나','카이','미라']
+mountGameBoard($('game-board'))
 const msg=(s)=>{$('notice').textContent=s}
 const show=name=>{for(const id of ['lobby','waiting','match'])$(id).hidden=id!==name;document.body.classList.toggle('in-match',name==='match');const p=name==='match'?$('online-side'):document.querySelector('.online-shell');if($('notice').parentElement!==p)p.append($('notice'))}
 const storageKey='moonlit-online-session-v15'
-let api,art,board,picker,skin='classic',roomCode=null,room=null,seat=null,view=null,match=null,busy=false,working=false,connected=false,unsubs=[],clearPresence=null,pendingCommand=null,lastPublish=-1,presenceMap={},absentSince=0,waitingSince=0,lastRefresh=0,autoPoll=0,actionPending=0
+let api,art,board,picker,skin='classic',roomCode=null,room=null,seat=null,view=null,match=null,busy=false,working=false,connected=false,unsubs=[],clearPresence=null,pendingCommands={},lastPublish=-1,presenceMap={},absentSince={},waitingSince=0,lastRefresh=0,autoPoll=0,actionPending=0,fillRequested=false,observer=null
 let presented=null,motion=null,motionBusy=false,presentationQueue=[],presentationGeneration=0
-let rules=e.options()
-try{rules=e.options(JSON.parse(localStorage.getItem('moonlit-rules-v10')||'{}'));$('nickname').value=localStorage.getItem('moonlit-online-nick')||''}catch{}
-fillRuleSettings($('host-rules'),rules)
-function selectedRules(){return e.options(readRuleSettings($('host-rules'),e.defaults))}
+const ruleKeys={2:'moonlit-rules-v10',3:'moonlit-gostop-rules-v18'}
+function savedRules(n){try{return engines[n].options(JSON.parse(localStorage.getItem(ruleKeys[n])||'{}'))}catch{return engines[n].options()}}
+let rules=savedRules(2)
+try{$('nickname').value=localStorage.getItem('moonlit-online-nick')||''}catch{}
+const lobbySize=()=>Number($('room-size').value)===3?3:2
+function mountHostRules(){const n=lobbySize();mountRuleSettings($('host-rules'),n===3);fillRuleSettings($('host-rules'),savedRules(n));$('room-rules-summary').textContent=n===3?'친구 대전 규칙 · 3인 고스톱':'친구 대전 규칙'}
+mountHostRules();$('room-size').onchange=mountHostRules
+function selectedRules(){const n=lobbySize();return engines[n].options(readRuleSettings($('host-rules'),engines[n].defaults))}
 function nickname(){const n=$('nickname').value.trim().slice(0,20);if(!n)throw Error('닉네임을 입력해 주세요.');try{localStorage.setItem('moonlit-online-nick',n)}catch{}return n}
 const enable=()=>{for(const id of ['auto','create','join'])$(id).disabled=!api||!connected||working||!!roomCode}
 const saveRoom=()=>{try{if(roomCode)sessionStorage.setItem(storageKey,JSON.stringify({code:roomCode,uid:api.uid,match:seat===0?match:null}));else sessionStorage.removeItem(storageKey)}catch{}}
 function btn(text,fn,parent=$('buttons'),disabled=false){const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=disabled;b.onclick=fn;parent.append(b);return b}
 const showPointReport=pointReport()
-function names(){return [room?.name||'상대',room?.guest?.name||'상대']}
+const roomSize=r=>[3,4].includes(r?.size)?r.size:2
+const slotsOf=r=>guestSlots.slice(0,roomSize(r)-1)
+function seatOf(r,uid){if(!r||!uid)return null;if(r.host===uid)return 0;const k=slotsOf(r).findIndex(s=>r[s]?.uid===uid);return k<0?null:k+1}
+const uidOf=i=>i===0?room?.host:room?.[guestSlots[i-1]]?.uid
+function names(){
+ const v=presented||view
+ if(v?.players)return v.players.map(p=>p.name)
+ return [room?.name||'상대',room?.guest?.name||'상대']
+}
+const others=(v,i)=>Array.from({length:v.handCounts.length-1},(_,k)=>(i+1+k)%v.handCounts.length)
+// Point report from this seat's perspective. 3 seats reuse the offline 고스톱 statement,
+// rotated so that index 0 is always "나".
 function report(){
  if(!view||seat===null||motionBusy)return
- const v=view,i=seat,j=1-i
- showPointReport({row:v.phase==='end'&&v.rows?.[0]?.kind==='round'?policy.perspective(v.rows[0],i,names()[j]):null,mine:v.balance[i],count:[v.count[i],v.count[j],v.count[2]],rows:(v.rows||[]).map(r=>policy.perspective(r,i,names()[j])),other:names()[j],saved:true,next:v.phase==='end'&&!v.ready[i]&&connected?()=>send({type:'ready'}):null,nextLabel:v.matchOver?'100P로 재대결':'다음 판 준비'})
+ const v=view,i=seat,n=v.balance.length,next=v.phase==='end'&&!v.ready[i]&&connected?()=>send({type:'ready'}):null
+ if(n===2){const j=1-i;showPointReport({row:v.phase==='end'&&v.rows?.[0]?.kind==='round'?policy.perspective(v.rows[0],i,names()[j]):null,mine:v.balance[i],count:[v.count[i],v.count[j],v.count[2]],rows:(v.rows||[]).map(r=>policy.perspective(r,i,names()[j])),other:names()[j],saved:true,next,nextLabel:v.matchOver?'100P로 재대결':'다음 판 준비'});return}
+ const rot=a=>a.slice(i).concat(a.slice(0,i)),idx=k=>k==null?null:(k-i+n)%n
+ const rows=(v.rows||[]).map(r=>({...r,winner:idx(r.winner),before:rot(r.before),after:rot(r.after),delta:r.after[i]-r.before[i],details:(r.details||[]).map(p=>({...p,payer:idx(p.payer),seat:idx(p.seat)}))}))
+ const wins=v.count[i],draws=v.count[n],losses=v.count.slice(0,n).reduce((a,b)=>a+b,0)-wins,list=rot(names());list[0]='나'
+ gostopPointReport({row:v.phase==='end'&&rows[0]?.kind==='round'?rows[0]:null,data:{balance:rot(v.balance),count:[wins,losses,draws],rows,spectated:0},names:list,saved:true,next,reset:null})
 }
 $('record').onclick=report
 function render(v=presented||view,locked=false){
  if(!v||!room||motionBusy&&arguments.length===0)return
- const i=seat,j=1-i,own=v.actor===i&&Date.now()>actionPending,can=own&&connected&&!locked
- show('match');$('match-round').textContent=v.round+'판 · 온라인 친선';$('match-code').textContent='방 '+roomCode
+ const i=seat,n=v.handCounts.length,who=k=>k===i?'나':names()[k]||'상대',own=v.actor===i&&Date.now()>actionPending,can=own&&connected&&!locked
+ show('match');$('match-round').textContent=v.round+'판 · '+(n===3?'온라인 고스톱':'온라인 친선');$('match-code').textContent='방 '+roomCode
  board.render(v,{names:names(),locked:!can,onReport:report})
  $('buttons').replaceChildren()
- if(v.phase==='end'){const ready=v.ready[i];btn(ready?'상대 응답 대기':v.matchOver?'100P로 재대결':'다음 판 준비',()=>send({type:'ready'}),$('buttons'),ready||!connected||locked);$('status').textContent=v.result+(v.ready[j]?' · 상대 준비 완료':'')}
+ // Status text follows the real turn; 'own' only gates input while a command is in flight.
+ const mine=v.actor===i,other=n===2?'상대':who(v.actor)
+ if(v.phase==='end'){
+  const ready=v.ready[i],count=v.ready.filter(Boolean).length
+  btn(ready?(n===2?'상대 응답 대기':'다른 플레이어 대기'):v.matchOver?'100P로 재대결':'다음 판 준비',()=>send({type:'ready'}),$('buttons'),ready||!connected||locked)
+  $('status').textContent=v.result+(n===2?(v.ready[1-i]?' · 상대 준비 완료':''):' · 준비 '+count+'/'+n)
+ }
  else if(v.phase==='deal')$('status').textContent='패를 나누는 중…'
  else if(v.phase==='motion')$('status').textContent='패 이동 중…'
- else if(v.phase==='play'){if(can)for(const a of v.actions.filter(a=>a.type!=='bomb-draw')){const b=btn(a.month+'월 '+(a.type==='bomb'?'폭탄':'흔들기'),()=>picker.open(a));b.className='special-action';b.setAttribute('aria-haspopup','dialog')}$('status').textContent=own?'내 차례':'상대 차례'}
- else if(v.phase==='pick')$('status').textContent=own?'같은 월 바닥패 중 한 장 선택':'상대가 패를 선택하는 중'
- else if(v.phase==='go'){if(can){btn('고',()=>send({type:'go'}));btn('스톱',()=>send({type:'stop'}))}$('status').textContent=own?'고 또는 스톱 선택':'상대가 고/스톱을 선택하는 중'}
- else if(v.phase==='total'){if(can){btn('총통 승리',()=>send({type:'total-stop'}));btn('계속 ×4',()=>send({type:'total-continue'}))}$('status').textContent=own?'총통 · 선택하세요':'상대 총통'}
- else if(v.phase==='gukjin'){if(can){btn('열끗 유지',()=>send({type:'gukjin-animal'}));btn('쌍피 전환',()=>send({type:'gukjin-pip'}))}$('status').textContent=own?'국진 용도 선택':'상대 국진 선택 중'}
+ else if(v.phase==='play'){if(can)for(const a of v.actions.filter(a=>a.type!=='bomb-draw')){const b=btn(a.month+'월 '+(a.type==='bomb'?'폭탄':'흔들기'),()=>picker.open(a));b.className='special-action';b.setAttribute('aria-haspopup','dialog')}$('status').textContent=mine?'내 차례':other+' 차례'}
+ else if(v.phase==='pick')$('status').textContent=mine?'같은 월 바닥패 중 한 장 선택':(n===2?'상대가 패를 선택하는 중':other+' · 패 선택 중')
+ else if(v.phase==='go'){if(can){btn('고',()=>send({type:'go'}));btn('스톱',()=>send({type:'stop'}))}$('status').textContent=mine?'고 또는 스톱 선택':(n===2?'상대가 고/스톱을 선택하는 중':other+' · 고/스톱 선택 중')}
+ else if(v.phase==='total'){if(can){btn('총통 승리',()=>send({type:'total-stop'}));btn('계속 ×4',()=>send({type:'total-continue'}))}$('status').textContent=mine?'총통 · 선택하세요':other+' 총통'}
+ else if(v.phase==='gukjin'){if(can){btn('열끗 유지',()=>send({type:'gukjin-animal'}));btn('쌍피 전환',()=>send({type:'gukjin-pip'}))}$('status').textContent=mine?'국진 용도 선택':other+' 국진 선택 중'}
  $('log').textContent=v.event||''
  if(v.phase!=='end'&&v.carry)$('status').textContent+=' · 나가리 ×'+2**v.carry
- $('record').textContent=v.count[i]+'승 '+v.count[j]+'패 '+v.count[2]+'무 · 포인트 내역'
+ const wins=v.count[i],draws=v.count[n],losses=v.count.slice(0,n).reduce((a,b)=>a+b,0)-wins
+ $('record').textContent=wins+'승 '+losses+'패 '+draws+'무 · 포인트 내역'
  board.fitCards()
 }
 // Snapshots may arrive during a previous animation. Keep the input locked until
@@ -67,11 +97,18 @@ async function drainPresentation(){
   if(token===presentationGeneration){motionBusy=false;render()}
  }
 }
+// Human seats that still receive snapshots (AI seats and players who left do not).
+function viewers(m){
+ const n=m.s.hand.length,out=[]
+ for(let i=0;i<n;i++){if(m.players?.[i]?.ai)continue;const uid=uidOf(i);if(uid)out.push([i,uid])}
+ return out
+}
 async function publish(){
- if(!match||seat!==0||!room?.guest||!connected)return
+ if(!match||seat!==0||!connected)return
+ if(size===2&&!room?.guest)return
  const code=roomCode,m=match,first=lastPublish<0;saveRoom()
  const views={}
- for(const [i,id] of [[0,api.uid],[1,room.guest.uid]])views['views/'+code+'/'+id]={rev:m.rev,payload:JSON.stringify(model.snapshot(m,i))}
+ for(const [i,id] of viewers(m))views['views/'+code+'/'+id]={rev:m.rev,payload:JSON.stringify(model.snapshot(m,i))}
  await api.patch(views);lastPublish=m.rev
  if(roomCode===code){accept(JSON.parse(views['views/'+code+'/'+api.uid].payload));if(first)msg('대전이 시작되었습니다.')}
 }
@@ -80,57 +117,100 @@ async function hostAction(actor,a,expected){
  if(!model.apply(match,actor,a))return
  busy=true;try{await publish()}catch(err){msg('동기화 실패 · 연결을 다시 확인합니다. '+err.message)}finally{busy=false}
 }
+// Apply every guest command made against the revision they were shown, then publish once.
+// Several players may press "다음 판 준비" at the same revision.
+async function processCommands(){
+ if(!match||busy||lastPublish!==match.rev)return false
+ const base=match.rev,batch=Object.entries(pendingCommands||{}).filter(([,c])=>c?.rev===base)
+ if(!batch.length)return false
+ let applied=false
+ for(const [uid,c] of batch){
+  const k=seatOf(room,uid);if(!k||match.players?.[k]?.ai)continue
+  try{applied=model.apply(match,k,JSON.parse(c.action))||applied}catch{}
+ }
+ for(const [uid] of batch)if(pendingCommands[uid]?.rev===base)delete pendingCommands[uid]
+ if(!applied)return false
+ busy=true;try{await publish()}catch{}finally{busy=false}
+ return true
+}
 async function send(a){
  sounds.unlockAudio()
  if(!view||!roomCode||!connected||motionBusy||presented?.rev!==view.rev||Date.now()<actionPending)return
  if(seat===0){await hostAction(0,a,view.rev);return}
  actionPending=Date.now()+1500;render()
- try{await api.write('commands/'+roomCode,{rev:view.rev,action:JSON.stringify(a)})}catch(err){msg('행동 전송 실패: '+err.message);actionPending=0;render()}
+ try{await api.write('commands/'+roomCode+'/'+api.uid,{rev:view.rev,action:JSON.stringify(a)})}catch(err){msg('행동 전송 실패: '+err.message);actionPending=0;render()}
+}
+const full=r=>slotsOf(r).every(k=>r[k])
+function tablePlayers(){
+ // Empty slots take the next unused AI name, keeping the seat order of the slots.
+ let ai=0
+ return [{name:room.name},...slotsOf(room).map(k=>room[k]?{name:room[k].name}:{name:aiNames[ai++]+' (AI)',ai:true})]
 }
 async function startHost(){
- if(match||busy||seat!==0||!room?.guest||room.status!=='waiting'||!connected)return
+ if(match||busy||seat!==0||room?.status!=='waiting'||!connected)return
+ if(size===2?!room.guest:!(full(room)||fillRequested))return
  busy=true
  try{
-  if(room.status==='waiting')await api.write('rooms/'+roomCode+'/status','playing')
+  await api.write('rooms/'+roomCode+'/status','playing')
   if(room.mode==='auto')await api.clearWait()
-  match=model.create(e.options(JSON.parse(room.rules)));saveRoom();await publish();msg('대전이 시작되었습니다.')
- }catch(err){msg('대전 시작 실패: '+err.message)}finally{busy=false}
+  const r=e.options(JSON.parse(room.rules))
+  match=size===2?model.create(r):model.create(r,Date.now(),tablePlayers());saveRoom();await publish();msg('대전이 시작되었습니다.')
+ }catch(err){fillRequested=false;msg('대전 시작 실패: '+err.message)}finally{busy=false}
 }
 function waiting(){
- show('waiting');$('invite-code').textContent=roomCode||'';$('waiting-title').textContent=room?.mode==='auto'?'자동 매칭 중':'친구를 기다리는 중';$('waiting-message').textContent=room?.mode==='auto'?'다른 플레이어가 접속하면 자동으로 시작돼요.':'방 코드를 친구에게 전달해 주세요.'
+ show('waiting');$('invite-code').textContent=roomCode||''
+ const auto=room?.mode==='auto',n=roomSize(room)
+ $('waiting-title').textContent=auto?'자동 매칭 중':n===3?'3인 고스톱 · 참가자를 기다리는 중':'친구를 기다리는 중'
+ $('waiting-message').textContent=auto?'다른 플레이어가 접속하면 자동으로 시작돼요.':n===3?'방 코드를 친구에게 전달해 주세요. 빈자리는 AI로 채워서 바로 시작할 수도 있어요.':'방 코드를 친구에게 전달해 주세요.'
+ const list=$('waiting-players');list.replaceChildren()
+ if(n>2&&room){
+  const seats=[room.name,...slotsOf(room).map(k=>room[k]?.name||null)]
+  seats.forEach((name,i)=>{const li=document.createElement('li');li.textContent=(i===0?'방장 · ':'')+(name||'빈자리 · AI 대기');li.className=name?'filled':'empty';list.append(li)})
+ }
+ list.hidden=n===2
+ const fill=$('fill-start');fill.hidden=!(seat===0&&n>2);fill.disabled=busy||fillRequested||!connected
 }
 async function detach(){
  const old=clearPresence;clearPresence=null;for(const f of unsubs.splice(0))f()
  if(old)try{await old()}catch{}
 }
+function setSize(n){
+ if(n===size&&board)return
+ size=n;e=engines[n];model=models[n]
+ mountGameBoard($('game-board'),n);document.body.classList.toggle('gostop-mode',n===3)
+ if(art)bindBoard()
+}
 async function leaveLocal(message){
- await detach();picker?.cancel();if($('box').open)$('box').close();presentationGeneration++;presentationQueue=[];motion?.cancel();motionBusy=false;presented=null;roomCode=null;room=null;seat=null;view=null;match=null;pendingCommand=null;presenceMap={};lastPublish=-1;actionPending=0;absentSince=0;saveRoom();show('lobby');enable();msg(message||'대기실로 돌아왔습니다.')
+ await detach();picker?.cancel();if($('box').open)$('box').close();presentationGeneration++;presentationQueue=[];motion?.cancel();motionBusy=false;presented=null;roomCode=null;room=null;seat=null;view=null;match=null;pendingCommands={};presenceMap={};lastPublish=-1;actionPending=0;absentSince={};fillRequested=false;setSize(2);saveRoom();show('lobby');enable();msg(message||'대기실로 돌아왔습니다.')
 }
 async function attach(code,restored=null){
  const r=await api.read('rooms/'+code)
  if(!r)throw Error('방을 찾을 수 없어요.')
- if(r.host!==api.uid&&r.guest?.uid!==api.uid)throw Error('이 방의 참가자가 아닙니다.')
- roomCode=code;room=r;seat=r.host===api.uid?0:1;match=seat===0&&restored?model.restore(restored):null;lastPublish=-1;pendingCommand=null;waitingSince=Date.now();saveRoom();waiting();enable()
+ const mySeat=seatOf(r,api.uid)
+ if(mySeat===null)throw Error('이 방의 참가자가 아닙니다.')
+ setSize(roomSize(r)===2?2:3)
+ roomCode=code;room=r;seat=mySeat;match=seat===0&&restored?model.restore(restored):null;lastPublish=-1;pendingCommands={};fillRequested=false;waitingSince=Date.now();saveRoom();waiting();enable()
  clearPresence=await api.presence(code)
  unsubs.push(api.listen('rooms/'+code,async val=>{
   if(roomCode!==code)return
   if(!val){await leaveLocal('방이 닫혔습니다.');return}
   room=val
-  if(seat===0&&val.guest&&!match&&val.status==='waiting')await startHost()
+  if(seat===0&&!match&&val.status==='waiting')await startHost()
+  if(!view&&val.status==='waiting')waiting()
   if(view)render()
  },err=>msg('방 연결 오류: '+err.message)))
  unsubs.push(api.listen('presence/'+code,v=>{presenceMap=v||{}},err=>msg(err.message)))
  if(seat===0){
-  unsubs.push(api.listen('commands/'+code,v=>{pendingCommand=v},err=>msg(err.message)))
+  unsubs.push(api.listen('commands/'+code,v=>{pendingCommands={...(v||{})}},err=>msg(err.message)))
   if(match){
-   if(room.status==='waiting'&&room.guest)await api.write('rooms/'+code+'/status','playing')
+   if(room.status==='waiting'&&(room.guest||size>2))await api.write('rooms/'+code+'/status','playing')
    await publish()
-  }else if(room.status==='playing'&&room.guest){msg('방장 게임 상태를 복구할 수 없습니다. 방을 나간 뒤 다시 시작해 주세요.')}
+  }else if(room.status==='playing'){msg('방장 게임 상태를 복구할 수 없습니다. 방을 나간 뒤 다시 시작해 주세요.')}
   else if(room.mode==='auto'&&room.status==='waiting'&&!room.guest){await api.publishWait(code);lastRefresh=Date.now()}
  }else{
   unsubs.push(api.listen('views/'+code+'/'+api.uid,val=>{
    if(!val)return
-   try{const v=JSON.parse(val.payload);if(v.seat!==1||v.rev!==val.rev)return;accept(v);msg('상대와 연결되었습니다.')}catch{msg('대전 데이터 읽기 오류')}
+   try{const v=JSON.parse(val.payload);if(v.seat!==seat||v.rev!==val.rev)return;accept(v);msg(size===2?'상대와 연결되었습니다.':'대전에 연결되었습니다.')}catch{msg('대전 데이터 읽기 오류')}
   },err=>msg('대전 데이터 접근 실패: '+err.message)))
  }
 }
@@ -147,7 +227,7 @@ async function launch(mode){
   const n=nickname();let code=null
   if(mode==='join'){code=$('room-code').value.trim().toUpperCase();if(!/^[A-Z0-9]{8}$/.test(code))throw Error('8자리 방 코드를 입력해 주세요.');code=await api.join(code,n)}
   if(mode==='auto')code=await tryCandidates(n)
-  if(!code)code=await api.create(n,mode==='auto'?'auto':'private',mode==='auto'?e.defaults:selectedRules())
+  if(!code){const k=mode==='auto'?2:lobbySize();code=await api.create(n,mode==='auto'?'auto':'private',mode==='auto'?engines[2].defaults:selectedRules(),k)}
   await attach(code);msg('매칭 대기 중입니다.')
  }catch(err){if(roomCode)await leaveLocal('대전 연결 실패: '+err.message);else msg('대전 연결 실패: '+err.message)}
  finally{working=false;enable()}
@@ -171,13 +251,19 @@ async function exit(){
  if(!roomCode||working)return
  working=true;const code=roomCode,r=room
  try{
-  if(seat===0){if(match&&match.s.phase!=='end'&&connected){await hostAction(0,{type:'leave'},match.rev);await api.write('rooms/'+code+'/status','ended')}await api.clearWait();await detach();if(match)await new Promise(resolve=>setTimeout(resolve,500));await api.cleanup(code,r)}
-  else{if(view&&view.phase!=='end'&&connected)await api.write('commands/'+code,{rev:view.rev,action:JSON.stringify({type:'leave'})});await detach()}
+  if(seat===0){
+   // 1:1 forfeits the round; a 고스톱 table simply closes when the host leaves.
+   if(size===2&&match&&match.s.phase!=='end'&&connected)await hostAction(0,{type:'leave'},match.rev)
+   if(match&&connected)await api.write('rooms/'+code+'/status','ended')
+   await api.clearWait();await detach();if(match)await new Promise(resolve=>setTimeout(resolve,500));await api.cleanup(code,r)
+  }
+  else{if(view&&(view.phase!=='end'||size>2)&&connected)await api.write('commands/'+code+'/'+api.uid,{rev:view.rev,action:JSON.stringify({type:'leave'})});await detach()}
  }catch(err){msg('연결 종료 요청 실패: '+err.message)}
  finally{await leaveLocal('대기실로 돌아왔습니다.');working=false;enable()}
 }
 $('auto').onclick=()=>launch('auto');$('create').onclick=()=>launch('private');$('join-form').onsubmit=x=>{x.preventDefault();launch('join')}
-$('cancel').onclick=exit;$('exit').onclick=()=>{if(confirm('대전을 종료할까요? 진행 중인 판은 기권 처리될 수 있습니다.'))exit()}
+$('cancel').onclick=exit;$('exit').onclick=()=>{if(confirm(size===2?'대전을 종료할까요? 진행 중인 판은 기권 처리될 수 있습니다.':seat===0?'방을 닫을까요? 모든 참가자의 대전이 종료됩니다.':'대전에서 나갈까요? 내 자리는 AI가 이어서 플레이합니다.'))exit()}
+$('fill-start').onclick=async()=>{if(seat!==0||match||fillRequested)return;fillRequested=true;waiting();await startHost();if(!match){fillRequested=false;waiting()}}
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(roomCode);msg('방 코드를 복사했습니다.')}catch{msg('방 코드: '+roomCode+' · 직접 복사해 주세요.')}}
 let ticks=0
 setInterval(async()=>{
@@ -188,47 +274,57 @@ setInterval(async()=>{
   if(Date.now()-lastRefresh>90000){lastRefresh=Date.now();try{await api.publishWait(roomCode)}catch{}}
   if(++ticks%6===0)pollAuto()
  }
- if(seat===0&&room.guest&&!match&&room.status==='waiting'){await startHost();return}
+ if(seat===0&&!match&&room.status==='waiting'){await startHost();return}
  if(seat!==0){if(!presenceMap[room.host]&&view){msg('방장 연결이 끊겼습니다. 잠시 기다리거나 나가기를 선택해 주세요.')}return}
  if(!match||busy)return
  if(lastPublish!==match.rev){busy=true;try{await publish()}catch{}finally{busy=false};return}
- if(pendingCommand?.rev===match.rev){const p=pendingCommand;pendingCommand=null;try{await hostAction(1,JSON.parse(p.action),p.rev)}catch{};return}
- if(match.s.phase==='end')return
- if(!presenceMap[room.guest?.uid]){
-  absentSince||=Date.now();if(Date.now()-absentSince>=60000)await hostAction(1,{type:'leave'},match.rev)
-  return
+ if(await processCommands())return
+ // Guests who stay disconnected for 60s forfeit (1:1) or hand their seat to the AI (고스톱).
+ for(const [k,uid] of viewers(match)){
+  if(k===0)continue
+  if(presenceMap[uid]){delete absentSince[uid];continue}
+  if(size===2&&match.s.phase==='end')continue
+  absentSince[uid]||=Date.now()
+  if(Date.now()-absentSince[uid]>=60000){delete absentSince[uid];await hostAction(k,{type:'leave'},match.rev);return}
  }
- absentSince=0
+ if(match.s.phase==='end')return
+ if(model.aiStep(match)){busy=true;try{await publish()}catch{}finally{busy=false};return}
  if(match.deadline<=Date.now()&&model.timeout(match)){busy=true;try{await publish()}catch{}finally{busy=false}}
 },500)
+// Board element handlers; re-bound whenever the table is remounted for another size.
+function bindBoard(){
+ board=createBoardUI({e,art,getSkin:()=>skin,getRules:()=>view?.rules||rules})
+ observer?.disconnect();observer=new ResizeObserver(()=>requestAnimationFrame(()=>board.fitCards()));observer.observe($('hand'));observer.observe($('field'))
+ for(const id of ['field','hand'])$(id).onclick=ev=>{
+  if(!presented||motionBusy||!connected||presented.rev!==view?.rev||Date.now()<actionPending)return
+  if(ev.target.closest('[data-bomb-draw]')){send({type:'bomb-draw'});return}
+  const el=ev.target.closest('button[data-id]');if(!el)return
+  const cardId=Number(el.dataset.id),c=presented.hand.find(c=>c.id===cardId)
+  const action=id==='hand'&&presented.actions.find(a=>a.month===c?.m)
+  if(action)picker.open(action,c);else send({type:id==='hand'?'card':'pick',id:cardId})
+ }
+ for(const [id,pos] of [['me-piles',-1],['ai-piles',0],['ai2-piles',1]]){
+  const el=$(id);if(!el)continue
+  el.onclick=()=>{if(!presented||!board||motionBusy)return;const k=pos<0?seat:others(presented,seat)[pos];if(k==null)return;const h=$('history');h.className='';h.replaceChildren();const title=document.createElement('h3');title.textContent=names()[k]+'의 먹은 패';const row=document.createElement('div');row.className='row';row.innerHTML=presented.won[k].map(c=>board.card(c)).join('')||'아직 없어요';h.append(title,row);$('box').showModal()}
+  el.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();el.click()}}
+ }
+}
 async function init(){
  if(location.protocol==='file:')return
  try{
   const legacy=await createCardArt();try{skin=localStorage.getItem('moonlit-card-skin-v13')||'classic'}catch{}
   $('card-skin').value=skin==='anime'?'anime':'classic';$('gallery-open').disabled=false
   art=createSkinArt(legacy,HWATU_CLASSIC,()=>skin)
-  board=createBoardUI({e,art,getSkin:()=>skin,getRules:()=>view?.rules||rules})
+  bindBoard()
   picker=createSpecialPicker({art,describe:c=>c.m?c.m+'월 '+c.k:'조커 '+(view?.rules||rules).jokerPip+'피',getView:()=>presented,getToken:()=>view?.rev,onChoose:send})
   motion=onlineMotion({art,cards:e.cards,element:$,sounds,names})
-  const observer=new ResizeObserver(board.fitCards);observer.observe($('hand'));observer.observe($('field'));window.addEventListener('resize',board.fitCards)
-  const {connect}=await import('./firebase.js?v=15.1');api=await connect()
-  api.listen('.info/connected',v=>{connected=!!v;enable();if(!v)msg('네트워크 연결을 기다리는 중…');else if(!roomCode)msg('온라인 서비스에 연결되었습니다.');else if(seat===0&&room?.mode==='auto'&&room.status==='waiting'&&!room.guest){api.publishWait(roomCode).catch(()=>{});lastRefresh=Date.now()}if(view)render()})
+  window.addEventListener('resize',()=>board.fitCards())
+  const {connect}=await import('./firebase.js?v=23');api=await connect()
+  api.listen('.info/connected',v=>{connected=!!v;enable();if(!v)msg('네트워크 연결을 기다리는 중…');else if(!roomCode)msg('온라인 서비스에 연결되었습니다.');else if(seat===0&&room?.mode==='auto'&&room.status==='waiting'&&!room.guest){api.publishWait(roomCode).catch(()=>{});lastRefresh=Date.now()}if(view)render();else if(room?.status==='waiting')waiting()})
   enable();msg('온라인 서비스에 연결되었습니다.')
   let saved;try{saved=JSON.parse(sessionStorage.getItem(storageKey)||'null')}catch{}
   if(saved?.uid===api.uid&&saved.code){try{await attach(saved.code,saved.match)}catch{await leaveLocal('이전 방을 복구하지 못했습니다.')}}
  }catch(err){msg('Firebase 연결 실패: '+err.message+' · 익명 인증과 데이터베이스 규칙을 확인해 주세요.')}
-}
-for(const id of ['field','hand'])$(id).onclick=ev=>{
- if(!presented||motionBusy||!connected||presented.rev!==view?.rev||Date.now()<actionPending)return
- if(ev.target.closest('[data-bomb-draw]')){send({type:'bomb-draw'});return}
- const el=ev.target.closest('button[data-id]');if(!el)return
- const cardId=Number(el.dataset.id),c=presented.hand.find(c=>c.id===cardId)
- const action=id==='hand'&&presented.actions.find(a=>a.month===c?.m)
- if(action)picker.open(action,c);else send({type:id==='hand'?'card':'pick',id:cardId})
-}
-for(const [id,local] of [['me-piles',true],['ai-piles',false]]){
- const el=$(id);el.onclick=()=>{if(!presented||!board||motionBusy)return;const k=local?seat:1-seat,h=$('history');h.className='';h.replaceChildren();const title=document.createElement('h3');title.textContent=names()[k]+'의 먹은 패';const row=document.createElement('div');row.className='row';row.innerHTML=presented.won[k].map(c=>board.card(c)).join('')||'아직 없어요';h.append(title,row);$('box').showModal()}
- el.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();el.click()}}
 }
 $('guide').onclick=()=>{const on=document.body.classList.toggle('show-labels');$('guide').setAttribute('aria-pressed',String(on))}
 $('sound').onclick=()=>sounds.toggle($('sound'))

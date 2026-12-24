@@ -12,13 +12,15 @@ export function onlineMotion({art,cards,element,sounds,names}){
  const area=id=>rect(element(id))
  const handSize=()=>rect(document.querySelector('#hand .card'))||{width:Math.min(60,Math.max(30,innerWidth*.078)),height:Math.min(90,Math.max(45,innerWidth*.117))}
  function center(r,size){return r?{left:r.left+r.width/2-size.width/2,top:r.top+r.height/2-size.height/2,...size}:null}
- function anchor(zone,seat,size){
+ // Opponents sit in turn order after me: the first uses backs/ai-piles, the second backs2/ai2-piles.
+ function anchor(zone,seat,size,n=2){
   if(zone==='field')return center(area('field'),size)
   if(zone==='deck')return center(area('deck'),size)
   if(zone==='hand'+seat)return center(area('hand'),size)
-  if(zone.startsWith('hand'))return center(area('backs'),size)
   if(zone==='pile'+seat)return center(area('me-piles'),size)
-  if(zone.startsWith('pile'))return center(area('ai-piles'),size)
+  const k=Number(zone.slice(4)),second=Number.isInteger(k)&&(k-seat+n)%n===2
+  if(zone.startsWith('hand'))return center(area(second?'backs2':'backs'),size)
+  if(zone.startsWith('pile'))return center(area(second?'ai2-piles':'ai-piles'),size)
   return null
  }
  function cancel(){
@@ -30,7 +32,7 @@ export function onlineMotion({art,cards,element,sounds,names}){
   const words=(f.events||[]).join(' ')
   let title=f.kind==='shake'?'흔들기 ×2':f.kind==='bomb'?'폭탄 ×2':/자뻑/.test(words)?'자뻑 회수':/뻑 회수/.test(words)?'뻑 회수':/뻑 ·/.test(words)?'뻑!':/따닥/.test(words)?'따닥!':/쪽/.test(words)?'쪽!':/쓸/.test(words)?'쓸!':null
   if(!title)return false
-  fx.replaceChildren();const strong=document.createElement('strong');strong.textContent=(f.seat===seat?'나':'상대')+' · '+title;fx.append(strong)
+  fx.replaceChildren();const strong=document.createElement('strong');strong.textContent=(f.seat===seat?'나':names().length>2?names()[f.seat]||'상대':'상대')+' · '+title;fx.append(strong)
   if(f.kind==='shake'&&f.reveal?.length){const row=document.createElement('div');row.className='reveal-cards';for(const c of f.reveal){if(!cards[c.id])continue;const img=document.createElement('img');img.src=art(cards[c.id]);img.alt='';row.append(img)}fx.append(row)}
   fx.className='special-effect '+(f.kind==='bomb'?'bomb-effect':f.kind==='shake'?'shake-effect':'');fx.hidden=false;fx.dataset.kind=f.kind
   return true
@@ -64,7 +66,7 @@ export function onlineMotion({art,cards,element,sounds,names}){
    }
    if(reduced())continue
    const before=collect(),size=handSize()
-   const fallback=new Map(['deck','field','hand0','hand1','pile0','pile1'].map(z=>[z,anchor(z,next.seat,size)]))
+   const n=next.handCounts.length,fallback=new Map(['deck','field',...Array.from({length:n},(_,k)=>['hand'+k,'pile'+k]).flat()].map(z=>[z,anchor(z,next.seat,size,n)]))
    render({...next,...f.board,phase:'motion',actions:[],pending:f.board.pending},true)
    const shown=special(f,next.seat),d=duration(f),via=anchor('field',next.seat,size)
    if(!d&&!shown)continue
@@ -72,7 +74,7 @@ export function onlineMotion({art,cards,element,sounds,names}){
    const flights=f.moves.map(x=>{
     const target=document.querySelector('#match [data-motion-id="'+Number(x.id)+'"]')
     const centerVia=x.to.startsWith('pile')&&(x.from==='deck'||x.from.startsWith('hand'))?via:null
-    return flight(x,before.get(x.id),target,fallback.get(x.from),anchor(x.to,next.seat,size),centerVia,d||380,token)
+    return flight(x,before.get(x.id),target,fallback.get(x.from),anchor(x.to,next.seat,size,n),centerVia,d||380,token)
    })
    const pause=shown?new Promise(resolve=>setTimeout(resolve,Math.max(550,d))):Promise.resolve()
    await Promise.allSettled([...flights,pause])

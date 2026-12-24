@@ -53,7 +53,7 @@ function createBoardUI({e,art,getSkin,getRules}){
  }
 
  function render(v,{names=['나','상대'],difficulty=null,locked=false,onReport=()=>{}}={}){
-  const i=v.seat,opponents=v.won.map((_,k)=>k).filter(k=>k!==i),j=opponents[0],mine=!locked&&v.actor===i&&v.phase==='play',pick=!locked&&v.actor===i&&v.phase==='pick'
+  const i=v.seat,opponents=v.won.slice(1).map((_,k)=>(i+1+k)%v.won.length),j=opponents[0],mine=!locked&&v.actor===i&&v.phase==='play',pick=!locked&&v.actor===i&&v.phase==='pick'
   for(const [k,side] of [[i,'me'],...opponents.map((k,n)=>[k,n?'ai2':'ai'])]){
    const a=e.score(v.won[k],v.rules),name=escape(names[k])
    $(side).innerHTML=`<strong title="${name}">${name}${k!==i&&difficulty!==null?' <small class="difficulty-label">'+['하수','중수','고수'][difficulty]+'</small>':''}</strong><button type="button" class="wallet" aria-label="${name} 포인트 ${Number(v.balance[k])||0}P, 결산 내역 열기"><span>포인트</span><b>${Number(v.balance[k])||0}<small>P</small></b></button><span class="stats">${(Number(v.handCounts[k])||0)+(Number(v.credits[k])||0)}장 남음</span><div class="round-score"><span>이번 판</span><b>${v.go[k]?'<span class="go go-badge">'+(Number(v.go[k])||0)+' GO</span>':''}<span class="go">${v.shakes?.[k]?.length?'×'+2**v.shakes[k].length:''}</span>${Number(a.total)||0}점</b></div>`

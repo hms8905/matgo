@@ -14,21 +14,24 @@ export async function connect(){
  // Firebase root reference must omit the path argument; an empty path is invalid.
  const patch=v=>update(ref(db),v)
  const codeOf=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
- async function create(name,mode,rules){
+ const guestSlots=['guest','guest2','guest3']
+ async function create(name,mode,rules,size=2){
   for(let n=0;n<5;n++){
    const code=codeOf()
-   try{await write('rooms/'+code,{host:uid,name,mode,created:serverTimestamp(),status:'waiting',rules:JSON.stringify(rules)});return code}
+   try{await write('rooms/'+code,{host:uid,name,mode,size,created:serverTimestamp(),status:'waiting',rules:JSON.stringify(rules)});return code}
    catch(e){if(await read('rooms/'+code))continue;throw e}
   }
   throw new Error('방 코드 생성에 실패했어요.')
  }
+ // Guest slots: guest (seat 1), guest2 (seat 2), guest3 (seat 3), up to the room size.
  async function join(code,name){
-  const room=await read('rooms/'+code)
-  if(!room||room.status!=='waiting'||room.host===uid||room.guest)throw new Error('참가할 수 없는 방이에요.')
-  try{
-   await write('rooms/'+code+'/guest',{uid,name})
-   return code
-  }catch{throw new Error('다른 사람이 먼저 참가했거나 방이 닫혔어요.')}
+  const room=await read('rooms/'+code),slots=guestSlots.slice(0,(room?.size||2)-1)
+  if(!room||room.status!=='waiting'||room.host===uid||slots.some(k=>room[k]?.uid===uid))throw new Error('참가할 수 없는 방이에요.')
+  for(const k of slots){
+   if(room[k])continue
+   try{await write('rooms/'+code+'/'+k,{uid,name});return code}catch{}
+  }
+  throw new Error('다른 사람이 먼저 참가했거나 방이 가득 찼어요.')
  }
  const waitingQuery=()=>query(R('waiting'),orderByChild('created'),startAt(Date.now()-180000),limitToFirst(30))
  async function candidates(){
@@ -52,7 +55,7 @@ export async function connect(){
  }
  async function cleanup(code,room){
   const values={['rooms/'+code]:null,['commands/'+code]:null,['views/'+code+'/'+uid]:null,['presence/'+code+'/'+uid]:null}
-  if(room?.guest?.uid){values['views/'+code+'/'+room.guest.uid]=null;values['presence/'+code+'/'+room.guest.uid]=null}
+  for(const k of guestSlots)if(room?.[k]?.uid){values['views/'+code+'/'+room[k].uid]=null;values['presence/'+code+'/'+room[k].uid]=null}
   await patch(values)
  }
  return {uid,read,listen,write,patch,create,join,candidates,publishWait,clearWait,presence,cleanup}

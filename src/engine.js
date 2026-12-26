@@ -60,18 +60,41 @@ function engine(playerCount=2){
   if(!c||!s.hand[s.turn].includes(c))return null
   return special(s).find(a=>a.month===c.m)||null
  }
+ // Private engine state -> detached, whitelisted AI observation.
+ // No opponent cards, deck/order, logs, or reference to the live state.
+ const copyCard=c=>({id:c.id,m:c.m,k:c.k})
+ const copyCards=a=>a.map(copyCard)
+ function freezeView(x){
+  if(x&&typeof x==='object'){for(const v of Object.values(x))freezeView(v);Object.freeze(x)}
+  return x
+ }
+ function aiView(s){
+  const i=s.turn
+  return freezeView({
+   turn:i,phase:s.phase,rules:Object.fromEntries(Object.keys(defaults).map(k=>[k,s.rules[k]])),
+   ownHand:copyCards(s.hand[i]),remaining:array(j=>remaining(s,j)),
+   field:copyCards(s.field),won:s.won.map(copyCards),
+   actions:special(s).map(a=>({...a})),
+   ppukOwners:{...s.ppukOwners},
+   ppukBonuses:Object.fromEntries(Object.entries(s.ppukBonuses||{}).map(([m,a])=>[m,copyCards(a)])),
+   drawBonuses:copyCards(s.drawBonuses||[]),
+   go:s.go.slice(),carry:s.carry,
+   shakes:array(j=>(s.shakes?.[j]||[]).slice()),bombs:array(j=>(s.bombs?.[j]||[]).slice()),
+   totalMultiplier:array(j=>s.totalMultiplier?.[j]||0),totalMonth:s.totalMonth
+  })
+ }
  function middleAI(s){
-  const choices=special(s),bomb=choices.find(x=>x.type==='bomb'),shake=choices.find(x=>x.type==='shake')
+  const choices=s.actions,bomb=choices.find(x=>x.type==='bomb'),shake=choices.find(x=>x.type==='shake')
   if(bomb)return bomb
-  if(shake)return {...shake,cardId:s.hand[s.turn].filter(c=>c.m===shake.month).sort((a,b)=>value(a)-value(b))[0].id}
-  if(!s.hand[s.turn].length)return choices.find(x=>x.type==='bomb-draw')
+  if(shake)return {...shake,cardId:s.ownHand.filter(c=>c.m===shake.month).sort((a,b)=>value(a)-value(b))[0].id}
+  if(!s.ownHand.length)return choices.find(x=>x.type==='bomb-draw')
 
   const rank=c=>{
    if(!c.m)return 100
    let a=s.field.filter(x=>x.m===c.m)
    return a.length?10+value(c)+Math.max(...a.map(value))+(a.length===3?12:0)+(s.ppukOwners?.[c.m]===s.turn?5:0):-value(c)
   }
-  return s.hand[s.turn].slice().sort((a,b)=>rank(b)-rank(a))[0]
+  return s.ownHand.slice().sort((a,b)=>rank(b)-rank(a))[0]
  }
  // Difficulty changes decisions only. High AI uses public cards and its own hand;
  // the opponent's hidden cards and the draw pile's order are never inspected.
@@ -109,7 +132,7 @@ function engine(playerCount=2){
   const rank=x=>strategicProgress([...own,c,x],r,style)-base+(style?.deny??.42)*(progress([...opp,x],r)-other)+value(x)*.25
   return a.slice().sort((x,y)=>rank(y)-rank(x))[0]
  }
- function aiPick(s,a=s.pending?.a,c=s.pending?.c,level=s.rules.difficulty??1,random=Math.random,strategy=null){
+ function choosePick(s,a,c,level,random,strategy){
   if(!a?.length)return null
   if(level===0&&random()<.35)return a[Math.floor(random()*a.length)]
   const style=strategyFor(strategy)
@@ -118,7 +141,7 @@ function engine(playerCount=2){
   return a.slice().sort((x,y)=>value(y)-value(x))[0]
  }
  function easyAI(s,random){
-  const i=s.turn,hand=s.hand[i],sp=special(s)
+  const i=s.turn,hand=s.ownHand,sp=s.actions
   if(!hand.length)return sp.find(x=>x.type==='bomb-draw')
   const joker=hand.find(c=>!c.m);if(joker)return joker
   if(random()<.6){
@@ -132,7 +155,7 @@ function engine(playerCount=2){
   return hand[Math.floor(random()*hand.length)]
  }
  function hardAI(s,style=null,lookahead=true){
-  const i=s.turn,r=s.rules,hand=s.hand[i],own=s.won[i],opp=three?threat(s,i):s.won[1-i],sp=special(s)
+  const i=s.turn,r=s.rules,hand=s.ownHand,own=s.won[i],opp=three?threat(s,i):s.won[1-i],sp=s.actions
   const joker=hand.find(c=>!c.m);if(joker)return joker
   if(!hand.length)return sp.find(x=>x.type==='bomb-draw')
   const base=strategicProgress(own,r,style),other=progress(opp,r),deny=style?.deny??.42
@@ -164,7 +187,7 @@ function engine(playerCount=2){
    const take=a.length===2?[hardPick(s,a,c,style)]:a
    let v=6+gain([c,...take],take)
    if(a.length===3&&r.ppuk&&Object.hasOwn(s.ppukOwners||{},c.m))v+=5+stealValue(s.ppukOwners[c.m]===i?2:1)+gain(s.ppukBonuses?.[c.m]||[])
-   if(a.length===1&&r.ppuk&&remaining(s,i)>1)v-=v*unknown(c.m)/Math.max(1,hidden.length)*.8
+   if(a.length===1&&r.ppuk&&s.remaining[i]>1)v-=v*unknown(c.m)/Math.max(1,hidden.length)*.8
    if(a.length===2&&r.ttadak)v+=unknown(c.m)/Math.max(1,hidden.length)*stealValue(1)
    const field=s.field.filter(f=>!take.includes(f))
    if(!field.length&&r.sweep)v+=2+stealValue(1)
@@ -182,43 +205,61 @@ function engine(playerCount=2){
   }
   return candidates.sort((a,b)=>b.rank-a.rank)[0].action
  }
- function ai(s,level=s.rules.difficulty??1,random=Math.random,strategy=null){
+ function choosePlay(s,level,random,strategy){
   const style=strategyFor(strategy)
   if(style){if(level===0&&random()<.65)return easyAI(s,random);return hardAI(s,style,level===2)}
   return level===0?easyAI(s,random):level===2?hardAI(s):middleAI(s)
  }
- function aiGo(s,opponentBalance=100,level=s.rules.difficulty??1,strategy=null){
+ function chooseGo(s,opponentBalance,level,strategy){
   const i=s.turn,r=s.rules,own=score(s.won[i],r),opp=score(three?threat(s,i):s.won[1-i],r) 
   const style=strategyFor(strategy)
   if(style){
    const opponents=others(i),danger=Math.max(...opponents.map(j=>score(s.won[j],r).total))
-   const matches=s.hand[i].filter(c=>s.field.some(f=>f.m===c.m)).length
+   const matches=s.ownHand.filter(c=>s.field.some(f=>f.m===c.m)).length
    // Never pass up a decisive win, chase against an opponent already on GO,
    // or GO without any matching hand card. The aggressive AI accepts more risk.
-   if(settlement(s,i).points>=opponentBalance||opponents.some(j=>s.go[j])||remaining(s,i)<style.goCards||!matches||s.go[i]>=style.maxGo)return 'stop'
+   if(settlement(s,i).points>=opponentBalance||opponents.some(j=>s.go[j])||s.remaining[i]<style.goCards||!matches||s.go[i]>=style.maxGo)return 'stop'
    if(level===0&&(strategy!=='mira'||s.go[i]>0))return 'stop'
    const dangerLimit=Math.max(1,r.target*(level===2?.64:.78)*style.risk)
    return danger<dangerLimit&&matches>=style.goMatches&&opponentBalance>own.total*(strategy==='mira'?1.2:2)?'go':'stop'
   }
   if(three){
-   const rivals=others(i),danger=Math.max(...rivals.map(j=>score(s.won[j],r).total)),matches=s.hand[i].filter(c=>s.field.some(f=>f.m===c.m)).length
-   if(level===0||s.go[i]||rivals.some(j=>s.go[j])||remaining(s,i)<3||danger>=r.target-1)return 'stop'
+   const rivals=others(i),danger=Math.max(...rivals.map(j=>score(s.won[j],r).total)),matches=s.ownHand.filter(c=>s.field.some(f=>f.m===c.m)).length
+   if(level===0||s.go[i]||rivals.some(j=>s.go[j])||s.remaining[i]<3||danger>=r.target-1)return 'stop'
    return matches>=(level===2?2:1)&&opponentBalance>own.total*2?'go':'stop'
   }
-  const matchCount=s.hand[i].filter(c=>s.field.some(f=>f.m===c.m)).length
+  const matchCount=s.ownHand.filter(c=>s.field.some(f=>f.m===c.m)).length
   if(level===0)return 'stop'
-  if(level===1)return remaining(s,i)>=3&&s.go[i]===0&&opp.total<Math.max(3,r.target-2)&&matchCount>0&&opponentBalance>own.total*2?'go':'stop'
+  if(level===1)return s.remaining[i]>=3&&s.go[i]===0&&opp.total<Math.max(3,r.target-2)&&matchCount>0&&opponentBalance>own.total*2?'go':'stop'
   // Secure a win when the opponent could reach the target, or current points end the match.
-  if(settlement(s,i).points>=opponentBalance||s.go[i]>0||s.go[1-i]>0||remaining(s,i)<4||remaining(s,1-i)<3||opp.total>=Math.max(2,r.target-4))return 'stop'
-  const likely=s.hand[i].filter(c=>s.field.some(f=>f.m===c.m)&&(c.k!=='피'||own.p>=9))
+  if(settlement(s,i).points>=opponentBalance||s.go[i]>0||s.go[1-i]>0||s.remaining[i]<4||s.remaining[1-i]<3||opp.total>=Math.max(2,r.target-4))return 'stop'
+  const likely=s.ownHand.filter(c=>s.field.some(f=>f.m===c.m)&&(c.k!=='피'||own.p>=9))
   return matchCount>=3&&likely.length>=2&&own.total>=r.target&&opp.total<=1&&settlement(s,i).points<opponentBalance/2?'go':'stop'
  }
- function aiGukjin(s,level=s.rules.difficulty??1,strategy=null){
+ function chooseGukjin(s,level,strategy){
   const i=s.turn,a=s.won[i],b=a.map(c=>c.id===32?{...c,k:'쌍피'}:c),x=score(a,s.rules),y=score(b,s.rules)
   const style=strategyFor(strategy)
   if(style)return strategicProgress(b,s.rules,style)>strategicProgress(a,s.rules,style)?'gukjin-pip':'gukjin-animal'
   if(level===2)return progress(b,s.rules)>progress(a,s.rules)?'gukjin-pip':'gukjin-animal'
   return y.total>x.total||(y.total===x.total&&x.t<4&&y.p>=x.p+2)?'gukjin-pip':'gukjin-animal'
+ }
+ // The public engine API remains compatible. Only the adapter sees the live
+ // state; strategy functions receive copies. Resolve chosen IDs back to live
+ // card objects here because act() relies on their object identity.
+ function ai(s,level=s.rules.difficulty??1,random=Math.random,strategy=null){
+  const x=choosePlay(aiView(s),level,random,strategy)
+  return x?.type?x:s.hand[s.turn].find(c=>c.id===x?.id)
+ }
+ function aiPick(s,a=s.pending?.a,c=s.pending?.c,level=s.rules.difficulty??1,random=Math.random,strategy=null){
+  if(!a?.length)return null
+  const x=choosePick(aiView(s),freezeView(copyCards(a)),c?freezeView(copyCard(c)):c,level,random,strategy)
+  return a.find(c=>c.id===x?.id)
+ }
+ function aiGo(s,opponentBalance=100,level=s.rules.difficulty??1,strategy=null){
+  return chooseGo(aiView(s),opponentBalance,level,strategy)
+ }
+ function aiGukjin(s,level=s.rules.difficulty??1,strategy=null){
+  return chooseGukjin(aiView(s),level,strategy)
  }
  function event(s,label,steal=0){
   let got=0
@@ -394,5 +435,5 @@ function engine(playerCount=2){
     else if(x==='go'){s.last[i]=score(s.won[i],s.rules).total;s.go[i]++;s.log.push('고!');advance(s)}
   }
  }
- return {deal,act,ai,aiPick,aiGo,aiGukjin,strategyFor,score,cards,defaults,options,settlement,special,specialForCard,remaining}
+ return {deal,act,ai,aiPick,aiGo,aiGukjin,aiView,strategyFor,score,cards,defaults,options,settlement,special,specialForCard,remaining}
 }

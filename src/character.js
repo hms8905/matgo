@@ -209,10 +209,74 @@ lose:['으앙, 다음엔 이기고 말 거예요!','축하해요! 한 판 더 �
 draw:['다음 판에 다시 만나요!','이번엔 무승부네요!']
 }[k]||characterProfiles.gentle.lines[k])]))}
 
+// Two more original rivals, with distinct dialogue across every reaction.
+const rivalProfile=(label,lines)=>({label,lines:Object.fromEntries(Object.keys(reactionMoods).map(k=>[k,lines[k].split('|')]))})
+characterProfiles.reserved=rivalProfile('침착하고 신중한',{
+ start:'서두르지 말고 시작하죠.|오늘도 차분하게 한 판 부탁해요.',
+ think:'보이는 패부터 확인할게요.|빈틈을 남기지 않는 게 중요해요.',
+ lead:'흐름이 좋네요. 방심하지 않을게요.|이 정도면 한 발 앞섰군요.',
+ behind:'아직 막을 수 있어요.|지금은 위험을 줄이는 게 먼저예요.',
+ ownGain:'필요한 패를 챙겼어요.|좋아요. 계획대로예요.',
+ otherGain:'그 패는 경계하고 있었는데.|상대가 좋은 수를 두셨네요.',
+ ownGo:'기회가 충분하다면… 고.|이번엔 조심스럽게 한 번 더.',
+ otherGo:'고군요. 이제 방어에 집중할게요.|그 선택, 잘 기억해 둘게요.',
+ ownBomb:'한 번에 정리됐네요.|깔끔하게 가져갈게요.',
+ otherBomb:'예상보다 위험한 수네요.|이제 남은 패를 다시 세어야겠어요.',
+ ownShake:'이 정도는 보여드려도 괜찮겠죠.|흔들기, 확실한 선택이에요.',
+ otherShake:'공개해 주셨군요. 참고할게요.|좋은 패를 가지고 계셨네요.',
+ ownPpuk:'아쉽군요. 다음 수를 준비하죠.|계획이 조금 틀어졌어요.',
+ otherPpuk:'바닥에 세 장이 남았네요.|다음 차례를 잘 살펴야겠어요.',
+ ownRecover:'기다렸던 기회예요.|회수했어요. 이제 안정적이네요.',
+ otherRecover:'그 패를 놓친 게 아쉽네요.|다음엔 미리 대비할게요.',
+ ownTrick:'좋은 흐름을 살렸어요.|작지만 확실한 이득이에요.',
+ otherTrick:'그건 예상하지 못했어요.|조심해야 할 이유가 늘었네요.',
+ ownJoker:'보너스패군요. 소중히 쓸게요.|이건 든든하네요.',
+ otherJoker:'또 하나의 변수가 생겼네요.|상대에게 좋은 패가 갔군요.',
+ ownTotal:'이런 기회는 놓치지 않겠어요.|네 장이라니, 놀랍네요.',
+ otherTotal:'총통이군요. 축하해요.|오늘은 운까지 따르시는군요.',
+ decision:'확실한 점수라면 지켜야죠.|위험과 이득을 따져볼게요.',
+ win:'마지막까지 집중한 보람이 있네요.|좋은 승부였어요. 고마워요.',
+ lose:'이번 판은 제 판단이 부족했네요.|다음 판엔 더 치밀하게 해볼게요.',
+ draw:'서로 쉽게 빈틈을 주지 않았네요.|다음 판에서 결판 내죠.',
+ close:'한 장까지 신중하게.|아직 결과를 단정할 수 없어요.'
+})
+characterProfiles.collector=rivalProfile('수집을 좋아하는 재치파',{
+ start:'오늘은 어떤 족보를 완성해 볼까?|내 수집품을 늘릴 시간이군.',
+ think:'이 패가 마지막 조각일지도.|색깔과 그림부터 봐야지.',
+ lead:'그림이 제법 아름답게 모였네.|슬슬 내 컬렉션이 완성되겠어.',
+ behind:'아직 빈칸이 남았잖아.|미완성이 더 재미있는 법이지.',
+ ownGain:'좋아, 컬렉션에 추가!|바로 이 패를 기다렸다고.',
+ otherGain:'그 조각은 내가 노렸는데!|오, 수집 감각이 꽤 좋네.',
+ ownGo:'완성까지 한 장 더. 고!|아깝잖아, 조금 더 모아보자.',
+ otherGo:'좋아, 나도 작품 하나 완성해 보지.|멋진 선언인데? 따라잡아 볼까.',
+ ownBomb:'네 장 한 세트, 마음에 들어!|한꺼번에 모으니 속이 시원하네.',
+ otherBomb:'그 세트 통째로 가져가는 거야?|와, 꽤 화려한 수인데.',
+ ownShake:'세 장 모았으니 자랑해야지!|내 컬렉션 일부를 보여 줄게.',
+ otherShake:'좋은 세트네. 눈여겨볼게.|세 장이나 갖고 있었다니!',
+ ownPpuk:'전시할 자리가 바닥이라니.|앗, 조각이 흩어졌네.',
+ otherPpuk:'세 장짜리 전시품 발견!|저 묶음, 아주 탐나는데.',
+ ownRecover:'드디어 세트 회수!|좋아, 잃어버린 조각을 찾았어.',
+ otherRecover:'내가 찜한 전시품인데!|훌륭한 수집이군, 인정.',
+ ownTrick:'뜻밖의 보너스 수집 완료!|오, 이건 작품이네.',
+ otherTrick:'그런 연출도 있었나?|꽤 근사하게 가져가네.',
+ ownJoker:'특별판 카드 득템!|조커까지 컬렉션에 추가.',
+ otherJoker:'나도 한 장 갖고 싶군.|희귀한 손님이 그쪽에 갔네.',
+ ownTotal:'완벽한 네 장 세트다!|이보다 깔끔한 수집은 없겠어.',
+ otherTotal:'벌써 완성품을 가지고 있었어?|완벽한 세트라니, 부럽군.',
+ decision:'마지막 조각을 노려볼까?|좋은 작품은 여기서 끝낼 수도 있지.',
+ win:'짜잔, 오늘의 완성작!|수집의 즐거움을 보여 줬지?',
+ lose:'오늘은 네 컬렉션이 더 멋지네.|다음엔 내가 작품을 완성할게.',
+ draw:'두 컬렉션이 나란히 걸렸네.|전시회를 한 번 더 열자.',
+ close:'한 조각이 결과를 바꿀 거야.|마지막 패까지 눈을 떼지 마.'
+})
+const characterOrder=['yuna','kai','mira','seorin','ren']
 const characterCatalog={
- mira:{name:'미라 벨',short:'미라',defaultProfile:'bubbly',profiles:['bubbly','gentle','playful'],art:Object.fromEntries(Object.keys(characterMoods).map(k=>[k,'assets/characters/mira/'+k+'.webp']))},
- yuna:{name:'유나 녹스',short:'유나',defaultProfile:'playful',profiles:['playful','gentle','tsundere'],art:{neutral:'assets/expressions/neutral.webp',focus:'assets/expressions/focus.webp',smug:'assets/expressions/smug.webp',happy:'assets/expressions/happy.webp',surprise:'assets/expressions/surprise.webp',worried:'assets/expressions/worried.webp',pout:'assets/expressions/pout.webp'}},
- kai:{name:'카이 루멘',short:'카이',defaultProfile:'calm',profiles:['calm','bold','witty'],art:{neutral:'assets/characters/kai/neutral.webp',focus:'assets/characters/kai/focus.webp',smug:'assets/characters/kai/smug.webp',happy:'assets/characters/kai/happy.webp',surprise:'assets/characters/kai/surprise.webp',worried:'assets/characters/kai/worried.webp',pout:'assets/characters/kai/pout.webp'}}
+ mira:{name:'미라 벨',short:'미라',strategy:'mira',strategyLabel:'공격·폭탄형',strategyNote:'폭탄·흔들기와 연속 고를 적극 노림',defaultProfile:'bubbly',profiles:['bubbly','gentle','playful'],art:Object.fromEntries(Object.keys(characterMoods).map(k=>[k,'assets/characters/mira/'+k+'.webp']))},
+ yuna:{name:'유나 녹스',short:'유나',strategy:'yuna',strategyLabel:'안정·피 수집형',strategyNote:'피와 띠 확보, 안정적인 점수와 고 판단',defaultProfile:'playful',profiles:['playful','gentle','tsundere'],art:{neutral:'assets/expressions/neutral.webp',focus:'assets/expressions/focus.webp',smug:'assets/expressions/smug.webp',happy:'assets/expressions/happy.webp',surprise:'assets/expressions/surprise.webp',worried:'assets/expressions/worried.webp',pout:'assets/expressions/pout.webp'}},
+ kai:{name:'카이 루멘',short:'카이',strategy:'kai',strategyLabel:'분석·견제형',strategyNote:'상대의 공개 족보와 위험도를 분석해 견제',defaultProfile:'calm',profiles:['calm','bold','witty'],art:{neutral:'assets/characters/kai/neutral.webp',focus:'assets/characters/kai/focus.webp',smug:'assets/characters/kai/smug.webp',happy:'assets/characters/kai/happy.webp',surprise:'assets/characters/kai/surprise.webp',worried:'assets/characters/kai/worried.webp',pout:'assets/characters/kai/pout.webp'}}
+,
+ seorin:{name:'서린 아르덴',short:'서린',strategy:'seorin',strategyLabel:'철벽·방어형',strategyNote:'위험한 패를 막고 스톱으로 확실한 승리 확보',defaultProfile:'reserved',profiles:['reserved','gentle','calm'],art:Object.fromEntries(Object.keys(characterMoods).map(k=>[k,'assets/characters/seorin/'+k+'.webp']))},
+ ren:{name:'렌 베일',short:'렌',strategy:'ren',strategyLabel:'족보·수집형',strategyNote:'고도리·홍단·청단·초단 등 조합 완성 우선',defaultProfile:'collector',profiles:['collector','witty','bold'],art:Object.fromEntries(Object.keys(characterMoods).map(k=>[k,'assets/characters/ren/'+k+'.webp']))}
 }
 function normalizeCharacter(id){return Object.hasOwn(characterCatalog,id)?id:'yuna'}
 function characterProfile(id,profile){const c=characterCatalog[normalizeCharacter(id)];return c.profiles.includes(profile)?profile:c.defaultProfile}
@@ -249,4 +313,4 @@ function characterReaction({actor=1,phase='',nextPhase='',action,events=[],gaine
  if(gained>=2)return side('Gain')
  return 'think'
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={characterMoods,characterProfiles,reactionMoods,characterCatalog,normalizeCharacter,characterProfile,createCharacter,characterReaction}
+if(typeof module!=='undefined'&&module.exports)module.exports={characterMoods,characterProfiles,reactionMoods,characterCatalog,characterOrder,normalizeCharacter,characterProfile,createCharacter,characterReaction}

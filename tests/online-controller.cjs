@@ -11,7 +11,7 @@ const sandbox={assert,console,URLSearchParams,location:{search:''},document:{get
  mountRuleSettings(){},fillRuleSettings(){},pointReport:()=>x=>reportCalls.push(x),roundResult:x=>x,renderRoundResult:(el,r)=>overlays.push(r),setTimeout:f=>{scheduled.set(++clockId,f);return clockId},clearTimeout:id=>scheduled.delete(id),setInterval(){},ResizeObserver:class{observe(){}disconnect(){}},
  createBoardUI:()=>({fitCards(){}}),onlineMotion:({element})=>{const target=element('decision-effect');motionEvents.push(target);return {cancel(){target.cancelled=true}}},
  motionEvents,messages,reportCalls,scheduled,overlays}
-const result=vm.runInNewContext(session+'\n'+main+`
+const result=vm.runInNewContext(session+'\n'+read('src/character.js')+'\n'+main+`
 (async()=>{
  art=()=>'';bindBoard();const old=motionEvents[0]
  setSize(4);assert(old.cancelled);assert.notEqual(motionEvents[1],old);assert.equal(motionEvents[1],$('decision-effect'))
@@ -29,6 +29,7 @@ const result=vm.runInNewContext(session+'\n'+main+`
  assert.equal(createCalls.at(-1).rules.sale.brightPrice,1)
  assert.equal(createCalls.at(-1).rules.sale.sellDouble,true)
  // A guest cancels between the initial roster read and the host locking it.
+ const prefs={name:'Host',size:4,guest:{name:'Guest'}};aiChoices={guest2:'ren',guest3:'ren'};let fill=tablePlayers(prefs);assert.equal(fill[2].strategy,'ren');assert.notEqual(fill[3].strategy,'ren');assert.equal(fill[3].strategy,'yuna');aiChoices={}
  const before={host:'h',guest:{uid:'a'},guest2:{uid:'b'},guest3:{uid:'c'},size:4,status:'waiting',rules:'{}'}
  const after={...before,status:'playing'};delete after.guest3
  room=before;roomCode='TESTCODE';seat=0;connected=true;busy=false;working=false

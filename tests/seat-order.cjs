@@ -56,7 +56,7 @@ for(let n=0;n<600;n++){
 // The single-player page wires the helper, the setting and the seat-aware ledger view.
 const html=fs.readFileSync(__dirname+'/../index.html','utf8'),game=fs.readFileSync(__dirname+'/../src/game.js','utf8')
 assert(html.indexOf('src/core/seat-order.js')>0&&html.indexOf('src/core/seat-order.js')<html.indexOf('src/game.js'))
-assert(game.includes("allNames=three?['나','유나','카이','미라']:title"),'3/4-player identities are 나·유나·카이·미라, separate from the seat titles')
+assert(game.includes("allNames=three?['나',...characterOrder.map(id=>characterCatalog[id].short)]:title"),'3/4-player identities are 나·유나·카이·미라, separate from the seat titles')
 assert(/three\?seats\.map\(i=>ledger\.data\.balance\[i\]\)/.test(game),'balances must be mapped by seat')
 assert(game.includes('table4.prepare(rules,starter,ring)')&&game.includes("$('seat-order-list')")&&game.includes('moveSeat(draftRing'))
 assert(game.includes("legacy:{key:'moonlit-gostop-ledger-v18',size:3}"),'3-player ledger migrates the old 3-identity record')
@@ -89,6 +89,6 @@ assert.deepEqual(moveSeat([0,1,2],2,1),[0,1,2],'last stays last')
  const asked=new Set(),s=e.deal(e.defaults,0)
  t4.fastForward(s,a=>{const r=contract.resolve(s,contract.actor(s),contract.action(s,a));if(r.ok)e.act(s,r.x)},()=>[100,100,100],k=>{asked.add(k);return [0,2,1][k]})
  assert(s.phase==='end'&&asked.size>=2,'fast-forward used per-seat levels')
- for(const call of ['e.aiPick(s,undefined,undefined,lv)','aiGukjin(s,lv)','ai(s,lv)','ledger.data.mine,lv)','levelOfId(allIds[id])','balances,levelOfSeat)'])assert(game.includes(call),'missing per-AI level: '+call)
+ for(const call of ['e.aiPick(s,undefined,undefined,lv,Math.random,style)','aiGukjin(s,lv,style)','ai(s,lv,Math.random,style)','ledger.data.mine,lv,style)','levelOfId(allIds[id])','balances,levelOfSeat,strategyOfSeat)'])assert(game.includes(call),'missing per-AI level: '+call)
 }
 console.log('Seat order: 3/4-player choices, validation, ring rotation, 4-player deal/participation order, 600 swapped 3-player rounds with identity-safe points, 3-of-4 seating with ledger migration and per-AI levels passed')

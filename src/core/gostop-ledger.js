@@ -8,10 +8,17 @@ function createGostopLedger(storage,names=['나','유나','카이'],opts={}){
  let data=fresh(),saved=true
  const processed=new WeakSet(),bonusProcessed=new WeakMap()
  const valid=(d,n)=>Array.isArray(d?.balance)&&d.balance.length===n&&d.balance.every(v=>Number.isSafeInteger(v)&&v>=0)&&d.balance.reduce((a,b)=>a+b)===n*100&&Array.isArray(d.rows)&&Array.isArray(d.count)&&d.count.length===3&&d.count.every(v=>Number.isSafeInteger(v)&&v>=0)
+ // The identity order is append-only. Extend older ledgers without changing their
+ // balances, records or round history; new rivals receive their initial 100P.
  try{
-  if(opts.legacy&&!storage.getItem(key)){const old=JSON.parse(storage.getItem(opts.legacy.key)||'null');if(valid(old,opts.legacy.size)){storage.setItem(key,JSON.stringify({...old,balance:[...old.balance,...Array(size-opts.legacy.size).fill(100)]}))}}
- }catch{}
- try{const raw=storage.getItem(key);if(raw){const d=JSON.parse(raw);if(!Array.isArray(d.balance)||d.balance.length!==size||!d.balance.every(n=>Number.isSafeInteger(n)&&n>=0)||d.balance.reduce((a,b)=>a+b)!==total||!Array.isArray(d.rows)||!Array.isArray(d.count)||d.count.length!==3||!d.count.every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('invalid ledger');data={...fresh(),...d}}}catch{saved=false}
+  const raw=storage.getItem(key),d=JSON.parse(raw??(opts.legacy?storage.getItem(opts.legacy.key):null)??'null')
+  if(d){
+   const n=d.balance?.length
+   if(!Number.isInteger(n)||n<3||n>size||!valid(d,n))throw Error('invalid ledger')
+   data={...fresh(),...d,balance:[...d.balance,...Array(size-n).fill(100)]}
+   if(!raw||n!==size)save()
+  }
+ }catch{saved=false}
  function save(){try{storage.setItem(key,JSON.stringify(data));saved=true}catch{saved=false}}
  const over=()=>data.balance.includes(0)
  const number=()=>data.count.reduce((a,b)=>a+b,0)+(data.spectated||0)+1
@@ -39,7 +46,7 @@ function createGostopLedger(storage,names=['나','유나','카이'],opts={}){
   sync(s);processed.add(s)
   const seats=s.seats||ids,winner=s.winner==null?null:seats[s.winner],settle=s.settlement?{...s.settlement,dokbak:s.settlement.dokbak==null?null:seats[s.settlement.dokbak],payments:(s.settlement.payments||[]).map(p=>({...p,seat:seats[p.seat],payer:seats[p.payer]}))}:null
   const row=apply(winner,settle?.payments||[],s.saleEnded?'광팔기 · 포인트 소진':winner===null?'나가리 · 다음 판 ×'+2**policy.carry(s):settle?(settle.label||'기본')+' '+settle.points+'점':'포인트 소진', 'round',settle)
-  if(size===4&&!seats.includes(0))row.spectator=true
+  if(!seats.includes(0))row.spectator=true
   if(!s.saleEnded&&!seats.includes(0))data.spectated++;else if(!s.saleEnded)data.count[winner===null?2:winner===0?0:1]++;data.starter=seats[s.starter]??data.starter;data.leader=winner??data.starter;data.carry=s.saleEnded?0:policy.carry(s);save();return row
  }
  function sell(round){

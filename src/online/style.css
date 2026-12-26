@@ -59,3 +59,8 @@
  .online-page.in-match #match{height:100%;min-height:0}
  .online-page.in-match #online-side{overflow:auto;overscroll-behavior:contain}
 }
+
+/* V32: AI name, strategy and difficulty fit in narrow waiting rooms. */
+.waiting-players li:has(select){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,108px);gap:6px}
+.waiting-players li:has(select)>span{grid-column:1/-1}
+.waiting-players li select{width:100%;max-width:none;padding:6px;font-size:12px}

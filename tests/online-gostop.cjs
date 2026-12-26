@@ -75,8 +75,8 @@ console.log(rounds,'online 고스톱 rounds (3 seats, mixed human/AI):',{aiMoves
 // a player who left (no level of its own) uses the table rule.
 {
  const calls=[],spy={...e}
- for(const k of ['ai','aiGo','aiGukjin'])spy[k]=(...a)=>{calls.push([k,a.at(-1)]);return e[k](...a)}
- spy.aiPick=(s,a,c,level)=>{calls.push(['aiPick',level]);return e.aiPick(s,a,c,level)}
+ for(const k of ['ai','aiGo','aiGukjin'])spy[k]=(...a)=>{calls.push([k,a[k==='aiGo'?2:1]]);return e[k](...a)}
+ spy.aiPick=(...a)=>{calls.push(['aiPick',a[3]]);return e.aiPick(...a)}
  const m4=require('../src/online/model.js')(spy)
  const m=m4.create({...e.defaults,difficulty:1},0,[{name:'A'},{name:'B',ai:true,level:0},{name:'C',ai:true,level:2}])
  const want={1:0,2:2}

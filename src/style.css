@@ -462,3 +462,8 @@ aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a
 .lead-picker-exit{font-size:12px;padding:6px 12px;margin-top:4px}
 @media(max-width:370px){.lead-picker-grid{gap:5px}.lead-pick-card{padding:2px}.lead-pick-label{font-size:10px}.lead-picker{padding:12px 9px}}
 @media(max-height:480px) and (orientation:landscape){.lead-picker-grid{grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}.lead-pick-card{padding:2px}.lead-picker{width:min(790px,calc(100vw - 16px));padding:9px 12px}.lead-picker-players{margin:4px 0}}
+
+/* V32: five selectable rivals; keep the per-rival options inside their card. */
+.ai-setup .ai-join input{position:static;flex-shrink:0}
+.ai-setup strong{flex-wrap:wrap}
+.ai-setup .ai-join{white-space:nowrap}

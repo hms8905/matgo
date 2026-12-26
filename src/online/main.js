@@ -1,5 +1,5 @@
-import {onlineMotion} from './motion.js?v=31'
-import {guestSlots,roomSize,slotsOf,guestCount,full,modeName,seatOf,pileSeat,tableOf,tally,applyGuestBatch,liveJoin,guestAt,pendingAt,reservationCount,queueWanted,autoFillDeadline,pendingPromotions} from './session.js?v=31'
+import {onlineMotion} from './motion.js?v=32'
+import {guestSlots,roomSize,slotsOf,guestCount,full,modeName,seatOf,pileSeat,tableOf,tally,applyGuestBatch,liveJoin,guestAt,pendingAt,reservationCount,queueWanted,autoFillDeadline,pendingPromotions} from './session.js?v=32'
 const $=id=>document.getElementById(id)
 // 2 players: 1:1 맞고. 3 players: 고스톱. 4 players: 고스톱 where three play each round and
 // one sits out. Each room size has its own matchmaking queue.
@@ -8,7 +8,6 @@ const engines={2:engine(),3:engine(3)},models={2:onlineModel(engines[2]),3:onlin
 const engineFor=n=>engines[n===2?2:3],modelFor=n=>models[n===2?2:3]
 let e=engines[2],model=models[2],size=2
 const policy=pointPolicy(),sounds=createGameSound()
-const aiNames=['유나','카이','미라']
 mountGameBoard($('game-board'))
 const msg=(s)=>{$('notice').textContent=s}
 const show=name=>{for(const id of ['lobby','waiting','match'])$(id).hidden=id!==name;document.body.classList.toggle('in-match',name==='match');const p=name==='match'?$('online-side'):document.querySelector('.online-shell');if($('notice').parentElement!==p)p.append($('notice'))}
@@ -244,16 +243,16 @@ async function send(a){
  actionPending=Date.now()+1500;render()
  try{await api.write('commands/'+roomCode+'/'+api.uid,{rev:view.rev,action:JSON.stringify(a)})}catch(err){msg(a.type==='lead-pick'?'선택 상태가 바뀌었어요. 남은 패를 다시 골라 주세요.':'행동 전송 실패: '+err.message);actionPending=0;render()}
 }
-// Empty slots take the next unused AI (유나, 카이, 미라) in seat order, each at the level the
-// host picked for that AI in the waiting room (stored in the host's browser).
-const aiIds=['yuna','kai','mira'],levelNames=['하수','중수','고수'],levelKey='moonlit-online-ai-levels-v26'
-let aiLevels={};try{const raw=JSON.parse(localStorage.getItem(levelKey)||'{}');for(const id of aiIds)if([0,1,2].includes(raw[id]))aiLevels[id]=raw[id]}catch{}
+// Host selects distinct AI rivals and difficulty for empty seats.
+const aiIds=characterOrder,levelNames=['하수','중수','고수'],levelKey='moonlit-online-ai-levels-v26',choiceKey='moonlit-online-ai-slots-v32'
+let aiLevels={},aiChoices={};try{const raw=JSON.parse(localStorage.getItem(levelKey)||'{}');for(const id of aiIds)if([0,1,2].includes(raw[id]))aiLevels[id]=raw[id];const choices=JSON.parse(localStorage.getItem(choiceKey)||'{}');for(const k of ['guest','guest2','guest3'])if(aiIds.includes(choices[k]))aiChoices[k]=choices[k]}catch{}
 const aiLevel=id=>aiLevels[id]??1
 function tableSeats(r=room){
- let ai=0
- return [{name:r.name},...slotsOf(r).map(k=>{if(r[k]&&!r[k].pending)return {name:r[k].name};const id=aiIds[ai],name=aiNames[ai++];return {name:name+' (AI)',ai:true,aiId:id}})]
+ const slots=slotsOf(r),assigned={},used=new Set()
+ for(const k of slots){if(r[k]&&!r[k].pending)continue;const id=aiChoices[k];if(aiIds.includes(id)&&!used.has(id)){assigned[k]=id;used.add(id)}}
+ return [{name:r.name},...slots.map(k=>{if(r[k]&&!r[k].pending)return {name:r[k].name};const id=assigned[k]||aiIds.find(x=>!used.has(x));used.add(id);return {name:characterCatalog[id].short+' (AI)',ai:true,aiId:id,slot:k}})]
 }
-function tablePlayers(r){return tableSeats(r).map(p=>p.ai?{name:p.name,ai:true,level:aiLevel(p.aiId)}:{name:p.name})}
+function tablePlayers(r){return tableSeats(r).map(p=>p.ai?{name:p.name,ai:true,level:aiLevel(p.aiId),strategy:characterCatalog[p.aiId].strategy}:{name:p.name})}
 async function startHost(){
  if(match||busy||working||autoPoll||seat!==0||room?.status!=='waiting'||!connected)return
  if(size===2?!room.guest:!(full(room)||fillRequested))return
@@ -335,12 +334,14 @@ function waiting(){
  }
  const list=$('waiting-players');list.replaceChildren()
  if(n>2&&room){
-  tableSeats().forEach((p,i)=>{
+  const seating=tableSeats();seating.forEach((p,i)=>{
    const li=document.createElement('li'),label=document.createElement('span');li.className=p.ai?'empty':'filled'
    const reservation=guestAt(room,i)?.pending
    label.textContent=(i===0?'방장 · ':'')+(reservation?'예약 · '+guestAt(room,i).name:p.ai?(room.status==='waiting'?'AI 자리 · '+p.name:'빈 AI 자리'):p.name);li.append(label)
    // Only the host decides how strong the AI filling an empty seat plays.
-   if(p.ai&&seat===0&&room.status==='waiting'){const sel=document.createElement('select');sel.setAttribute('aria-label',p.name+' 실력');levelNames.forEach((t,k)=>sel.add(new Option('실력 · '+t,String(k))));sel.value=String(aiLevel(p.aiId));sel.onchange=()=>{aiLevels[p.aiId]=Number(sel.value);try{localStorage.setItem(levelKey,JSON.stringify(aiLevels))}catch{}};li.append(sel)}
+   if(p.ai&&seat===0&&room.status==='waiting'){
+    const rival=document.createElement('select');rival.setAttribute('aria-label','AI 캐릭터 선택');for(const id of aiIds)if(id===p.aiId||!seating.some(x=>x.aiId===id))rival.add(new Option(characterCatalog[id].short+' · '+characterCatalog[id].strategyLabel,id));rival.value=p.aiId;rival.onchange=()=>{for(const x of seating)if(x.ai)aiChoices[x.slot]=x.aiId;aiChoices[p.slot]=rival.value;try{localStorage.setItem(choiceKey,JSON.stringify(aiChoices))}catch{}waiting()};li.append(rival)
+    const sel=document.createElement('select');sel.setAttribute('aria-label',p.name+' 실력');levelNames.forEach((t,k)=>sel.add(new Option('실력 · '+t,String(k))));sel.value=String(aiLevel(p.aiId));sel.onchange=()=>{aiLevels[p.aiId]=Number(sel.value);try{localStorage.setItem(levelKey,JSON.stringify(aiLevels))}catch{}};li.append(sel)}
    list.append(li)
   })
  }
@@ -630,7 +631,7 @@ async function init(){
   bindBoard()
   picker=createSpecialPicker({art,describe:c=>c.m?c.m+'월 '+c.k:'조커 '+(view?.rules||rules).jokerPip+'피',getView:()=>presented,getToken:()=>view?.rev,onChoose:send})
   window.addEventListener('resize',()=>board.fitCards())
-  const {connect}=await import('./firebase.js?v=31');api=await connect()
+  const {connect}=await import('./firebase.js?v=32');api=await connect()
   api.listen('.info/connected',v=>{connected=!!v;enable();if(!v)msg('네트워크 연결을 기다리는 중…');else if(!roomCode)msg('온라인 서비스에 연결되었습니다.');else if(remoteClosed)msg(remoteClosed);else if(seat===0&&room?.mode==='auto'){queueOpen=null}if(view)render();else if(room)waiting()})
   enable();msg('온라인 서비스에 연결되었습니다.')
   let saved;try{saved=JSON.parse(sessionStorage.getItem(storageKey)||'null')}catch{}

@@ -6,14 +6,17 @@ function fourTable(e,random=Math.random){
  function prepare(rules,starter,ring=ids){
   const d=shuffle(e.cards.slice(0,48+rules.jokerCount)),field=[],initial=[]
   while(field.length<6){const c=d.shift();(c.m?field:initial).push(c)}
-  const hands=ids.map(()=>d.splice(0,7))
+  const hands=[];for(const id of ring)hands[id]=d.splice(0,7)
   if(quad(field)||hands.filter(quad).length>1||(!rules.totalMode&&hands.some(quad)))return prepare(rules,starter,ring)
   const at=Math.max(0,ring.indexOf(starter))
   return {starter,order:ring.slice(at).concat(ring.slice(0,at)),field,initial,hands,d}
  }
- function aiJoin(hand,level=1){
+ function aiJoin(hand,level=1,strategy=null){
   const value=hand.reduce((n,c)=>n+({광:3,새:1.4,열끗:1,홍단:1,청단:1,초단:1,쌍피:1.3,조커:2}[c.k]||0),0)
-  return quad(hand)||value>=(level===0?3.5:level===2?4.8:4.2)||random()<.22
+  const style=e.strategyFor?.(strategy),bias=style?.join??0
+  const sets=hand.filter(c=>['새','홍단','청단','초단'].includes(c.k)).length
+  const prefer=strategy==='ren'?sets*.4:strategy==='mira'?hand.filter(c=>c.m&&hand.filter(x=>x.m===c.m).length>=3).length*.45:0
+  return quad(hand)||value+prefer>=(level===0?3.5:level===2?4.8:4.2)+bias||random()<.22
  }
  function settle(pre,sitter,forced,opt={}){
   const seats=pre.order.filter(i=>i!==sitter)
@@ -24,11 +27,11 @@ function fourTable(e,random=Math.random){
   return {seats,sitter,forced,sellCards,prepared,starter:seats.indexOf(pre.starter),payers:seats.filter(i=>i!==pre.starter),price:sellCards.reduce((n,c)=>n+(c.k==='광'?(opt.brightPrice||1):1),0)}
  }
  // levelOf(seat): that AI's difficulty (undefined falls back to the table rule).
- function fastForward(s,step,balances=()=>[100,100,100],levelOf=()=>undefined){
+ function fastForward(s,step,balances=()=>[100,100,100],levelOf=()=>undefined,strategyOf=()=>null){
   let steps=0
   while(s.phase!=='end'&&steps++<400){
-   const lv=levelOf(s.phase==='total'?s.totalOwner:s.turn)
-   const action=s.phase==='total'?'total-stop':s.phase==='pick'?e.aiPick(s,undefined,undefined,lv):s.phase==='play'?e.ai(s,lv):s.phase==='draw'?null:s.phase==='gukjin'?e.aiGukjin(s,lv):e.aiGo(s,Math.min(...balances().filter((_,i)=>i!==s.turn)),lv)
+   const k=s.phase==='total'?s.totalOwner:s.turn,lv=levelOf(k),style=strategyOf(k)
+   const action=s.phase==='total'?'total-stop':s.phase==='pick'?e.aiPick(s,undefined,undefined,lv,random,style):s.phase==='play'?e.ai(s,lv,random,style):s.phase==='draw'?null:s.phase==='gukjin'?e.aiGukjin(s,lv,style):e.aiGo(s,Math.min(...balances().filter((_,i)=>i!==s.turn)),lv,style)
    step(action)
   }
   return {ended:s.phase==='end',steps}

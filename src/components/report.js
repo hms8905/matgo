@@ -52,7 +52,7 @@ function pointReport(){
 
 // Three-person statement: show each actual payer and each seat's balance.
 // seats: players at the table (3-player single lists 4 balances but seats 3).
-function gostopPointReport({row=null,data,names,saved,next,reset,seats=names.length,nextLabel=null,message=null}){
+function gostopPointReport({row=null,data,names,saved,next,reset,seats=names.length,nextLabel=null,message=null,activeIds=null}){
  const panel=document.getElementById('history'),box=document.getElementById('box')
  panel.replaceChildren();panel.classList.add('statement')
  const add=(tag,text,cls='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;panel.append(el);return el}
@@ -60,17 +60,18 @@ function gostopPointReport({row=null,data,names,saved,next,reset,seats=names.len
  const watching=r=>r.spectator===true||r.sitter===0
  if(row){panel.append(resultCard(roundResult({winner:row.winner,me:0,names,spectator:watching(row),delta:row.delta,round:row.n,final:data.balance.includes(0),saleEnded:row.line==='광팔기 · 포인트 소진'}),true));add('p',row.line)}
  else add('h2',seats+'인 포인트 내역')
- const balance=add('div','','settlement-balances '+(names.length===4?'four-balances':'three-balances'))
- for(const [i,name] of names.entries()){
+ const ids=activeIds||names.map((_,i)=>i),balance=add('div','','settlement-balances '+(ids.length===4?'four-balances':'three-balances'))
+ for(const i of ids){const name=names[i]
   const item=document.createElement('div'),label=document.createElement('span'),value=document.createElement('strong')
   label.textContent=name;value.textContent=data.balance[i]+'P';item.append(label,value)
   if(row){const diff=document.createElement('small');diff.textContent=row.before[i]+'P → '+row.after[i]+'P';item.append(diff)}
   balance.append(item)
  }
+ if(activeIds){const bench=names.map((name,i)=>ids.includes(i)?null:name+' '+data.balance[i]+'P').filter(Boolean);if(bench.length)add('p','대기 AI · '+bench.join(' · '))}
  const describe=(p,labels=names)=>labels[p.payer]+' → '+p.amount+'P'+(p.payer!==p.seat?' ('+labels[p.seat]+' 몫)':'')+(p.factors?.length?' · '+p.factors.join('·'):'')+(p.amount<p.points?' · 잔액 한도':'')
  if(row?.details.length){const ul=add('ul','','payment-list');for(const p of row.details){const li=document.createElement('li');li.textContent=describe(p);ul.append(li)}}
- if(data.balance.includes(0)){const high=Math.max(...data.balance);add('h3',names.filter((_,i)=>data.balance[i]===high).join('·')+' 최종 승리 · '+high+'P')}
- add('p',data.count[0]+'승 '+data.count[1]+'패 '+data.count[2]+'무'+(seats===4?' · 관전 '+(data.spectated||0):'')+' · 총 '+names.length*100+'P')
+ if(data.balance.includes(0)){const high=Math.max(...ids.map(i=>data.balance[i]));add('h3',ids.filter(i=>data.balance[i]===high).map(i=>names[i]).join('·')+' 최종 승리 · '+high+'P')}
+ add('p',data.count[0]+'승 '+data.count[1]+'패 '+data.count[2]+'무'+(seats===4?' · 관전 '+(data.spectated||0):'')+' · 참가자 합계 '+ids.reduce((sum,i)=>sum+data.balance[i],0)+'P')
  if(!saved)add('p','현재 창에서만 기록됩니다.')
  if(message)add('p',message,'report-notice')
  if(next)add('button',nextLabel||(data.balance.includes(0)?'각 100P로 다시 대결':'다음 판'),'continue').onclick=()=>{box.close();next()}

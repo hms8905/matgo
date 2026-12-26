@@ -23,13 +23,14 @@ function onlineModel(e){
  const isAi=(m,id)=>!!m.players?.[id]?.ai
  // An AI player's own difficulty, else the table rule (players who left fall back to it).
  const levelOf=(m,id)=>m.players?.[id]?.level??(m.rules||m.s?.rules)?.difficulty??1
+ const strategyOf=(m,id)=>isAi(m,id)&&e.strategyFor(m.players[id].strategy)?m.players[id].strategy:null
  const nameOf=(m,i)=>m.players?.[i]?.name||'플레이어 '+(i+1)
  // 낮장밤일 decides the first round (and the first round after a 0P reset) on the host clock.
  const firstLead=(rules,now,n,fresh=true)=>shouldLead(rules.leadMode,fresh)?drawLead(e.cards,n,{date:new Date(now)}):null
  function create(rules,now=Date.now(),players=null,opt={}){
   const o=e.options(rules),probe=e.deal(o,0),seats=probe.hand.length
   const n=players&&(players.length===seats||(players.length===4&&seats===3))?players.length:seats
-  const list=players&&players.length===n?players.map(p=>({name:String(p.name||'').slice(0,20)||'플레이어',ai:!!p.ai,...([0,1,2].includes(p.level)?{level:p.level}:{})})):null
+  const list=players&&players.length===n?players.map(p=>({name:String(p.name||'').slice(0,20)||'플레이어',ai:!!p.ai,...([0,1,2].includes(p.level)?{level:p.level}:{}),...(p.ai&&e.strategyFor(p.strategy)?{strategy:p.strategy}:{})})):null
   const interactive=opt.interactiveLead===true,lead=interactive?null:firstLead(o,now,n),starter=lead?lead.starter:Math.floor(Math.random()*n)
   const m={lead,interactiveLead:interactive,rules:o,rev:0,round:1,balance:Array(n).fill(100),count:Array(n+1).fill(0),rows:[],ready:Array(n).fill(false),bonusCount:0,settled:false,deadline:now+30000,carry:0}
   if(list)m.players=list
@@ -198,7 +199,7 @@ function onlineModel(e){
  function joinView(m,id){
   const pre=m.join.pre
   return {phase:'join',four:true,me:id,entry:m.entryRevision?.[id]===m.rev,rev:m.rev,round:m.round,deadline:m.deadline,ready:m.ready,lead:m.lead||null,
-   players:m.players.map((p,i)=>({name:p.name,ai:!!p.ai,level:p.ai?levelOf(m,i):null})),table:{me:id,names:m.players.map(p=>p.name),balance:m.balance,count:m.count,rows:rowsFor(m,id),spectated:m.spectated,records:m.records},
+   players:m.players.map((p,i)=>({name:p.name,ai:!!p.ai,level:p.ai?levelOf(m,i):null,...(strategyOf(m,i)?{strategy:strategyOf(m,i)}:{})})),table:{me:id,names:m.players.map(p=>p.name),balance:m.balance,count:m.count,rows:rowsFor(m,id),spectated:m.spectated,records:m.records},
    join:{order:pre.order,dealer:pre.starter,asking:asking(m),choices:m.join.choices,must:m.voluntary,hand:copy(pre.hands[id]),fieldTop:copy(pre.field[0]),fieldCount:pre.field.length,sale:m.sale},carry:m.carry,motion:null}
  }
  function snapshot(m,id){
@@ -210,7 +211,7 @@ function onlineModel(e){
   if(m.records)view.records=m.records
   view.balance=s.seats?s.seats.map(i=>m.balance[i]):m.balance
   if(spectator){view.hand=[];view.actions=[];view.spectator=true}
-  if(m.players){view.size=people(m);view.players=(s.seats||m.players.map((_,i)=>i)).map(i=>({name:m.players[i].name,ai:!!m.players[i].ai,level:m.players[i].ai?levelOf(m,i):null}))}
+  if(m.players){view.size=people(m);view.players=(s.seats||m.players.map((_,i)=>i)).map(i=>({name:m.players[i].name,ai:!!m.players[i].ai,level:m.players[i].ai?levelOf(m,i):null,...(strategyOf(m,i)?{strategy:strategyOf(m,i)}:{})}))}
   if(m.four){view.me=id;view.table={me:id,names:m.players.map(p=>p.name),balance:m.balance,count:m.count,rows:rowsFor(m,id),spectated:m.spectated,records:m.records,...m.table}}
   return view
  }
@@ -308,15 +309,15 @@ function onlineModel(e){
  }
  // smart: an AI player at the table's difficulty; otherwise a timed-out human (safe defaults).
  function autoAction(m,seat,smart){
-  const s=m.s,level=smart?levelOf(m,idOf(m,seat)):1,others=Array.from({length:seatsOf(m)},(_,k)=>k).filter(k=>k!==seat)
-  if(s.phase==='play'){const x=e.ai(s,level);return x?.type?x:{type:'card',id:x?.id}}
-  if(s.phase==='pick')return {type:'pick',id:(smart?e.aiPick(s,undefined,undefined,level):e.aiPick(s))?.id}
+  const s=m.s,level=smart?levelOf(m,idOf(m,seat)):1,style=smart?strategyOf(m,idOf(m,seat)):null,others=Array.from({length:seatsOf(m)},(_,k)=>k).filter(k=>k!==seat)
+  if(s.phase==='play'){const x=e.ai(s,level,Math.random,style);return x?.type?x:{type:'card',id:x?.id}}
+  if(s.phase==='pick')return {type:'pick',id:(smart?e.aiPick(s,undefined,undefined,level,Math.random,style):e.aiPick(s))?.id}
   if(s.phase==='total')return {type:'total-stop'}
-  if(s.phase==='gukjin')return {type:smart?e.aiGukjin(s,level):e.aiGukjin(s)}
-  if(s.phase==='go')return {type:smart?e.aiGo(s,Math.min(...others.map(k=>m.balance[idOf(m,k)])),level):'stop'}
+  if(s.phase==='gukjin')return {type:smart?e.aiGukjin(s,level,style):e.aiGukjin(s)}
+  if(s.phase==='go')return {type:smart?e.aiGo(s,Math.min(...others.map(k=>m.balance[idOf(m,k)])),level,style):'stop'}
   return null
  }
- const joinChoice=(m,id)=>makeTable(e).aiJoin(m.join.pre.hands[id],isAi(m,id)?levelOf(m,id):1)?{type:'join'}:{type:'sit'}
+ const joinChoice=(m,id)=>makeTable(e).aiJoin(m.join.pre.hands[id],isAi(m,id)?levelOf(m,id):1,strategyOf(m,id))?{type:'join'}:{type:'sit'}
  function timeout(m,now=Date.now()){
   if(m.deadline>now)return false
   if(m.leadSelection){const l=m.leadSelection,id=l.claims.indexOf(null);return id>=0&&pickLead(m,id,{drawId:l.drawId,slot:leadOps.randomLeadSlot(l)},now)}

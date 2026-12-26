@@ -10,7 +10,7 @@ function mountGameBoard(root,playerCount=2){root.innerHTML=`
   <div id="buttons"></div>
   <div id="decision-effect" class="decision-effect" hidden role="status" aria-live="polite" aria-atomic="true"></div>
   <div id="round-result" class="round-result" hidden role="status" aria-live="polite" aria-atomic="true"></div>
-  <div id="special-effect" class="special-effect" hidden aria-live="polite"></div>
+  <div id="special-effect" class="special-effect" hidden role="status" aria-live="polite" aria-atomic="true"></div>
  </div>
  <div class="seat player"><div id="hand" class="hand row" aria-label="내 손패"></div><div id="me" class="score"></div><div id="me-piles" class="piles" tabindex="0" role="button" aria-label="내가 획득한 패 자세히 보기"></div></div>
 `}

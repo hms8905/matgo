@@ -207,6 +207,7 @@ function onlineModel(e){
   if(m.join)return {...joinView(m,id),lastExit:m.lastExit||null}
   const s=m.s,k=seatOf(m,id),spectator=k<0
   const view={...contract.board(s,spectator?0:k),entry:m.entryRevision?.[id]===m.rev,rev:m.rev,round:m.round,starter:s.starter,count:m.count,rows:rowsFor(m,id),ready:m.ready,settled:m.settled,deadline:m.deadline,result:result(m,id),winner:s.phase==='end'?(s.winner??null):null,matchOver:m.balance.includes(0),lead:m.lead||null,motion:viewMotion(m,spectator?-1:k)}
+  if(s.phase==='end'&&['총통','삼뻑'].includes(s.settlement?.label))view.fixedSpecial={label:s.settlement.label,points:s.settlement.points}
   view.departure=m.departure||null;view.lastExit=m.lastExit||null
   if(m.records)view.records=m.records
   view.balance=s.seats?s.seats.map(i=>m.balance[i]):m.balance

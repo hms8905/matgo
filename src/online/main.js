@@ -1,5 +1,5 @@
-import {onlineMotion} from './motion.js?v=32'
-import {guestSlots,roomSize,slotsOf,guestCount,full,modeName,seatOf,pileSeat,tableOf,tally,applyGuestBatch,liveJoin,guestAt,pendingAt,reservationCount,queueWanted,autoFillDeadline,pendingPromotions} from './session.js?v=32'
+import {onlineMotion} from './motion.js?v=33'
+import {guestSlots,roomSize,slotsOf,guestCount,full,modeName,seatOf,pileSeat,tableOf,tally,applyGuestBatch,liveJoin,guestAt,pendingAt,reservationCount,queueWanted,autoFillDeadline,pendingPromotions} from './session.js?v=33'
 const $=id=>document.getElementById(id)
 // 2 players: 1:1 맞고. 3 players: 고스톱. 4 players: 고스톱 where three play each round and
 // one sits out. Each room size has its own matchmaking queue.
@@ -631,7 +631,7 @@ async function init(){
   bindBoard()
   picker=createSpecialPicker({art,describe:c=>c.m?c.m+'월 '+c.k:'조커 '+(view?.rules||rules).jokerPip+'피',getView:()=>presented,getToken:()=>view?.rev,onChoose:send})
   window.addEventListener('resize',()=>board.fitCards())
-  const {connect}=await import('./firebase.js?v=32');api=await connect()
+  const {connect}=await import('./firebase.js?v=33');api=await connect()
   api.listen('.info/connected',v=>{connected=!!v;enable();if(!v)msg('네트워크 연결을 기다리는 중…');else if(!roomCode)msg('온라인 서비스에 연결되었습니다.');else if(remoteClosed)msg(remoteClosed);else if(seat===0&&room?.mode==='auto'){queueOpen=null}if(view)render();else if(room)waiting()})
   enable();msg('온라인 서비스에 연결되었습니다.')
   let saved;try{saved=JSON.parse(sessionStorage.getItem(storageKey)||'null')}catch{}

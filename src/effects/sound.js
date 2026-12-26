@@ -20,10 +20,31 @@ function createGameSound(){
    osc.connect(gain);gain.connect(audio.destination);osc.start(start);osc.stop(start+.19)
   }
  }
+ // Percussive cues, not music: a falling thud, double click, rising sweep,
+ // and short bright accents. They obey the existing mute/unlock setting.
+ function eventSound(kind){
+  if(kind==='bomb'||kind==='shake'){specialSound(kind==='bomb');return}
+  if(muted||!audio||audio.state!=='running')return
+  const profiles={
+   ppuk:[[0,130,55,.14,.12,'triangle']],recover:[[0,290,520,.10,.07,'sine'],[.08,530,800,.11,.055,'sine']],
+   self:[[0,230,480,.12,.08,'triangle'],[.08,460,880,.15,.07,'sine']],
+   jjok:[[0,1050,430,.065,.065,'triangle']],ttadak:[[0,780,360,.06,.08,'triangle'],[.085,1100,500,.09,.08,'triangle']],
+   sweep:[[0,200,1000,.24,.07,'triangle']],joker:[[0,760,1040,.15,.065,'sine']],
+   total:[[0,240,90,.14,.09,'triangle'],[.09,420,920,.20,.07,'sine']],triple:[[0,150,65,.12,.11,'triangle'],[.08,180,75,.12,.09,'triangle'],[.16,240,100,.16,.09,'triangle']],
+   sale:[[0,900,1200,.12,.06,'sine']],last:[[0,480,780,.11,.07,'sine']],gukjin:[[0,460,710,.10,.055,'sine']],bombdraw:[[0,450,210,.09,.06,'triangle']]
+  }
+  const now=audio.currentTime
+  for(const [offset,startHz,endHz,dur,amp,type] of profiles[kind]||[]){
+   const t=now+offset,osc=audio.createOscillator(),gain=audio.createGain()
+   osc.type=type;osc.frequency.setValueAtTime(startHz,t);osc.frequency.exponentialRampToValueAtTime(endHz,t+dur)
+   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(amp,t+.008);gain.gain.exponentialRampToValueAtTime(.0001,t+dur)
+   osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+dur+.01)
+  }
+ }
  function unlockAudio(){
   if(muted)return
   try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{}
  }
  function toggle(button){muted=!muted;button.textContent=muted?'효과음 꺼짐':'효과음 켜짐';button.setAttribute('aria-pressed',String(!muted));if(!muted){unlockAudio();sound()}}
- return {sound,specialSound,unlockAudio,toggle}
+ return {sound,specialSound,eventSound,unlockAudio,toggle}
 }

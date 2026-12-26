@@ -2,9 +2,9 @@ async function game(){
  const $=id=>document.getElementById(id)
  const mode=new URLSearchParams(location.search).get('mode'),four=mode==='four',three=four||mode==='gostop',playerCount=three?3:2
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
- $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=32':'?mode=gostop&v=32';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=32':'?mode=four&v=32'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V32 · 4인':'달빛고스톱 V32'}
- $('online-link').href='online.html?v=32'+(four?'&mode=four':three?'&mode=gostop':'')
+ $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=33':'?mode=gostop&v=33';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=33':'?mode=four&v=33'
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V33 · 4인':'달빛고스톱 V33'}
+ $('online-link').href='online.html?v=33'+(four?'&mode=four':three?'&mode=gostop':'')
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)
  const {deal,act,ai,aiGo,aiGukjin,score,cards,defaults,options,special,specialForCard,remaining}=e
@@ -67,8 +67,8 @@ async function game(){
  const strategyOfSeat=k=>strategyOfId(three?aiIds[k]:characterId)
  const describe=c=>c.m?c.m+'월 '+c.k:'조커 '+rules.jokerPip+'피'
  const points=a=>score(a,rules)
- let s,timer,labels=false,drawDelay=620,decisionBusy=false,dealing=false
- const decision=createDecisionEffect($('decision-effect'))
+ let s,timer,labels=false,drawDelay=620,decisionBusy=false,specialBusy=false,dealing=false
+ const decision=createDecisionEffect($('decision-effect')),specialEffect=createSpecialEffect($('special-effect'),{art})
  let outcomeTimer=null,settlementReady=false
  const showingOutcome=()=>s?.phase==='end'&&!settlementReady
  let storage
@@ -99,8 +99,8 @@ async function game(){
   clearTimeout(timer)
   if(starting||!s)return
   $('new').disabled=showingOutcome()||dealing||decisionBusy
-  $('record').disabled=showingOutcome()
-  $('settings-open').disabled=showingOutcome()
+  $('record').disabled=showingOutcome()||decisionBusy
+  $('settings-open').disabled=showingOutcome()||decisionBusy
   const view=contract.board(s,0);if(spectator()){view.hand=[];view.actions=[];view.spectator=true}
   if(four){$('four-summary').hidden=false;$('four-summary').textContent=roundInfo?allNames[roundInfo.sitter]+' · '+(roundInfo.forced?'광팔기 '+roundInfo.sellCards.length+'장 · '+roundInfo.price+'P씩':'자진 포기')+' · '+ledger.data.balance[roundInfo.sitter]+'P'+(spectator()?' · 관전 중':''):'4인 대기';if(spectator()&&!dealing&&s.phase!=='end'){const skip=document.createElement('button');skip.type='button';skip.id='skip-spectator';skip.textContent='이번 판 스킵';skip.onclick=skipSpectator;$('four-summary').append(' ',skip)}}
   const {mine,pick,actions}=board.render({...view,balance:balances()},{names:title,difficulty:three?title.map((_,k)=>aiIds[k]?levelOfId(aiIds[k]):null):rules.difficulty,locked:decisionBusy||dealing||spectator(),onReport:()=>report()})
@@ -112,7 +112,7 @@ async function game(){
   $('record').textContent=tally()+' · 포인트 내역 ›'
   renderRoundResult($('round-result'),showingOutcome()&&!decisionBusy&&!dealing?roundResult({winner:s.winner,me:0,names:title,spectator:spectator(),delta:s.result==='대결 종료'?null:ledger.data.rows[0]?.delta,round:s.result==='대결 종료'?null:ledger.data.rows[0]?.n,final:ledger.over(),saleEnded:!!s.saleEnded}):null)
   if(dealing){$('status').textContent='패를 나누는 중…';fitCards();return}
-  if(decisionBusy){$('status').textContent='고 · 스톱 선언';fitCards();return}
+  if(decisionBusy){$('status').textContent=specialBusy?'특수 상황 연출 중…':'고 · 스톱 선언';fitCards();return}
   if(s.phase==='end'){
    if(settlementReady&&!$('box').open){$('buttons').innerHTML='<button id="again">결산 확인</button>';$('again').onclick=()=>report(s.result==='대결 종료'?null:ledger.data.rows[0])}
    fitCards();return
@@ -151,23 +151,32 @@ async function game(){
    move(s.phase==='play'?ai(s,lv,Math.random,style):s.phase==='draw'?null:aiGo(s,three?Math.min(...balances().filter((_,i)=>i!==s.turn)):ledger.data.mine,lv,style))
   },s.phase==='draw'?drawDelay:1000)
  }
- const sounds=createGameSound(),{sound,specialSound,unlockAudio}=sounds
+ const sounds=createGameSound(),{sound,eventSound,unlockAudio}=sounds
  const picker=createSpecialPicker({art,describe,getView:()=>contract.board(s,0),getToken:()=>s,onChoose:a=>{unlockAudio();const r=contract.resolve(s,0,a);if(r.ok)move(r.x)}})
  function openSpecial(action,selected){clearTimeout(timer);picker.open(action,selected)}
  function clearEffect(){
-  const el=$('special-effect');el.hidden=true;el.replaceChildren();drawDelay=620
+  specialBusy=false;specialEffect.cancel();drawDelay=620
  }
- function showSpecialEffect(action,i,group){
-  const el=$('special-effect'),bomb=action.type==='bomb'
-  el.className='special-effect '+(bomb?'bomb-effect':'shake-effect')
-  const titleEl=document.createElement('strong');titleEl.textContent=title[i]+' · '+action.month+'월 '+(bomb?'폭탄!':'흔들기!')+'  ×2'
-  el.append(titleEl)
-  if(!bomb){
-   const reveal=document.createElement('div');reveal.className='reveal-cards'
-   for(const c of group){const im=document.createElement('img');im.src=art(c);im.alt=describe(c);reveal.append(im)}
-   el.append(reveal)
-  }
-  el.hidden=false;drawDelay=bomb?1000:1500
+ function noticeFor(events,actor,kind,reveal=[]){
+  const fixed=s.phase==='end'?s.settlement:null
+  return specialNotice({events,kind,actor:fixed&&['총통','삼뻑'].includes(fixed.label)?s.winner:actor,seat:spectator()?-1:0,names:title,reveal,fixed})
+ }
+ // Keep the next action and final result behind the cut-in. Card flights run
+ // concurrently; cancelling/spectator skipping cannot resume an obsolete round.
+ function presentSpecial(notices,entry){
+  const queue=[].concat(notices||[]).filter(Boolean)
+  if(!queue.length){render();if(entry)finishRound(entry);return}
+  const current=s;specialBusy=true;decisionBusy=true;render()
+  ;(async()=>{
+   for(const notice of queue){
+    if(s!==current||!specialBusy)return
+    eventSound(notice.key);await specialEffect.show(notice)
+   }
+   if(s!==current||!specialBusy)return
+   specialBusy=false;decisionBusy=false
+   if(s.phase==='draw')drawDelay=240
+   render();if(entry)finishRound(entry)
+  })()
  }
  function positions(){
   const p=new Map()
@@ -202,19 +211,15 @@ async function game(){
    if(s.phase===phase)return
    const entry=settle()
    reactAfter(i,phase,x,s.events,s.won[i].filter(c=>!previous.has(c.id)).length)
-   if(x.type==='bomb'||x.type==='shake')showSpecialEffect(x,i,group)
-   render()
-   if(entry)finishRound(entry)
+   const notice=noticeFor(s.events,i,x.type,group);presentSpecial(notice,entry)
    if(x.type==='bomb'){
     const gained=s.won[i].filter(c=>!previous.has(c.id))
     const via={left:field.left+field.width/2-28,top:field.top+field.height/2-42}
     for(const c of gained)fly(c.id,old.get(c.id)||(group.includes(c)?fallback:null),document.querySelector('.table .card[data-id="'+c.id+'"]'),via)
-    specialSound(true)
    }else if(x.type==='shake'){
     const c=s.played?.c
     if(c)fly(c.id,old.get(c.id)||fallback,document.querySelector('.table .card[data-id="'+c.id+'"]'))
-    specialSound(false)
-   }else sound()
+   }else if(!notice)sound()
    return
   }
   const i=contract.actor(s),phase=s.phase,old=positions(),previous=new Set(s.won[i].map(c=>c.id)),oldEvents=s.events.slice(),handPlayed=s.played
@@ -242,15 +247,16 @@ async function game(){
    })
    return
   }
-  render()
-  if(entry)finishRound(entry)
+  const notice=noticeFor(events,i,phase);presentSpecial(notice,entry)
   if(played){
-   sound(!!gained.length)
+   if(!notice)sound(!!gained.length)
    const to=document.querySelector('.table .card[data-id="'+played.id+'"]')
    const from=old.get(played.id)||(phase==='draw'?deck:i?{left:backs.left+backs.width/2-22,top:backs.top,width:44,height:66}:null)
    const via=gained.length&&phase!=='pick'?{left:field.left+field.width/2-28,top:field.top+field.height/2-42}:null
    fly(played.id,from,to,via)
    for(const c of gained)if(c.id!==played.id)fly(c.id,old.get(c.id),document.querySelector('.table .card[data-id="'+c.id+'"]'))
+   // A real ppuk returns the previously captured pair to the three-card field stack.
+   if(events.some(t=>t.startsWith('뻑 ·')))for(const c of s.field.filter(c=>previous.has(c.id)))fly(c.id,old.get(c.id),document.querySelector('.table .card[data-id="'+c.id+'"]'))
   }
  }
  function settle(){
@@ -321,7 +327,8 @@ async function game(){
   else if(s.phase==='total')express(s.totalOwner>0?'ownTotal':'otherTotal',s.totalOwner>0?s.totalOwner:1)
   else express('start',s.turn||1)
   if(!four){dealing=true;render();try{await dealer.board($('game-board'),0,s.starter,playerCount)}finally{dealing=false}}
-  render();if(row)finishRound(row)
+  const sale=four&&roundInfo?brightSaleNotice({forced:roundInfo.forced,sold:roundInfo.sellCards.length,price:roundInfo.price,sitter:roundInfo.sitter},0,allNames):null
+  presentSpecial([sale,noticeFor([],s.winner,'deal')],row)
  }
  for(let id of ['field','hand'])$(id).onclick=e=>{
   if(starting||dealing||spectator())return

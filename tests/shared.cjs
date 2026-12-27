@@ -34,7 +34,7 @@ for(const f of ['index.html','online.html']){
  for(const k of Object.keys(e.defaults).filter(k=>k!=='difficulty'))assert(fields.includes('name="'+k+'"'),k+' missing shared control')
 }
 const nodes={}
-const el=id=>nodes[id]??={innerHTML:'',clientWidth:800,clientHeight:130,style:{removeProperty(){},setProperty(){}},querySelector(){return {}},querySelectorAll(){return []},classList:{toggle(){}}}
+const el=id=>nodes[id]??={innerHTML:'',dataset:{},clientWidth:800,clientHeight:130,style:{removeProperty(){},setProperty(){}},querySelector(){return {}},querySelectorAll(){return []},classList:{toggle(){}}}
 const sandbox={document:{getElementById:el},window:{matchMedia:()=>({matches:false})},getComputedStyle:()=>({paddingLeft:'0',paddingRight:'0',paddingTop:'0',paddingBottom:'0',columnGap:'6',rowGap:'6'}),e}
 const make=vm.runInNewContext(read('src/components/board.js')+'\ncreateBoardUI',sandbox)
 const b=make({e,art:()=>'/card.webp',getSkin:()=> 'classic',getRules:()=>e.defaults})
@@ -43,9 +43,11 @@ s.phase='play';s.turn=0
 const v={...contract.board(s,0),balance:[100,100]}
 b.render(v,{names:['<img onerror=alert(1)>','상대']})
 assert(!el('me').innerHTML.includes('<img onerror'));assert(el('me').innerHTML.includes('&lt;img'))
+assert.equal(el('deck-count').textContent,v.deckCount+'장')
 assert.equal((el('hand').innerHTML.match(/<button class="card/g)||[]).length,v.hand.length)
 b.render(v,{locked:true})
 assert(!el('hand').innerHTML.includes('<button class="card'))
 b.render({...v,seat:1,hand:s.hand[1],actions:[]},{names:['방장','참가자']})
 assert(el('me').innerHTML.includes('참가자'));assert(el('ai').innerHTML.includes('방장'))
 console.log('300 common action/settlement rounds, seat privacy, common settings/scripts, escaped nickname and locked board checks passed')
+

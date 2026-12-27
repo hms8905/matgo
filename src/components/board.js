@@ -3,7 +3,7 @@ function mountGameBoard(root,playerCount=2){root.innerHTML=`
  ${playerCount===3?'<div class="opponent-row">':''}<div class="seat opponent"><div id="ai" class="score"></div><div id="backs" class="backrow"></div><div id="ai-piles" class="piles" tabindex="0" role="button" aria-label="상대가 획득한 패 자세히 보기"></div></div>
  ${playerCount===3?'<div class="seat opponent"><div id="ai2" class="score"></div><div id="backs2" class="backrow"></div><div id="ai2-piles" class="piles" tabindex="0" role="button" aria-label="두 번째 상대가 획득한 패 자세히 보기"></div></div></div>':''}
  <div class="play-area">
-  <div class="deck-wrap"><div id="deck" class="deck" aria-label="뒤집을 패"></div><span id="deck-count"></span></div>
+  <div class="deck-wrap"><div id="deck" class="deck" aria-hidden="true" data-stack="empty"></div><div class="deck-info" role="status" aria-atomic="true"><span class="deck-label">남은 뒷패</span><strong id="deck-count">0장</strong></div></div>
   <div id="field" class="field row" aria-label="바닥패"></div>
   <div class="discard-note"><span id="log"></span></div>
   <div id="status" role="status"></div>
@@ -14,6 +14,15 @@ function mountGameBoard(root,playerCount=2){root.innerHTML=`
  </div>
  <div class="seat player"><div id="hand" class="hand row" aria-label="내 손패"></div><div id="me" class="score"></div><div id="me-piles" class="piles" tabindex="0" role="button" aria-label="내가 획득한 패 자세히 보기"></div></div>
 `}
+// A visual stack is approximate; the number always uses the actual public deck count.
+function renderDeckCount(deck,countNode,remaining){
+ const count=Number.isInteger(remaining)&&remaining>0?remaining:0
+ const stack=count===0?'empty':count===1?'single':count<=5?'few':count<=14?'medium':'full'
+ if(deck.dataset.stack!==stack)deck.dataset.stack=stack
+ deck.classList.toggle('empty',count===0)
+ const label=count+'장'
+ if(countNode.textContent!==label)countNode.textContent=label
+}
 function createBoardUI({e,art,getSkin,getRules}){
  const $=id=>document.getElementById(id)
  const describe=c=>c.m?c.m+'월 '+c.k:'조커 '+(Number(getRules().jokerPip)||2)+'피'
@@ -77,7 +86,7 @@ function createBoardUI({e,art,getSkin,getRules}){
    $(side+'-piles').innerHTML=piles(v.won[k],[a.g,a.t,a.r,a.p])
   }
   opponents.forEach((k,n)=>{$(n?'backs2':'backs').innerHTML='<i></i>'.repeat(v.handCounts[k])+'<i class="bomb-back" title="폭탄패">폭</i>'.repeat(v.credits[k])})
-  $('deck-count').textContent=v.deckCount+'장';$('deck').classList.toggle('empty',!v.deckCount)
+  renderDeckCount($('deck'),$('deck-count'),v.deckCount)
   const sorted=a=>a.slice().sort((a,b)=>a.id-b.id),actions=mine?v.actions:[],byMonth=new Map(actions.filter(a=>a.month&&['shake','bomb'].includes(a.type)).map(a=>[a.month,a.type])),groups=new Map()
   for(const c of sorted(v.field)){if(!groups.has(c.m))groups.set(c.m,[]);groups.get(c.m).push(c)}
   $('field').innerHTML=[...groups.values()].map(group=>{

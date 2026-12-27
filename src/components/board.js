@@ -64,7 +64,7 @@ function createBoardUI({e,art,getSkin,getRules}){
  function card(c,playable=false,lit=false,kind=null){
   c={...e.cards[c.id],k:c.id===32&&c.k==='쌍피'?'쌍피':e.cards[c.id]?.k};if(!Number.isInteger(c.id))return ''
   const tag=playable?'button':'span'
-  return `<${tag} class="card ${c.m&&getSkin()==='classic'?'classic-card ':''}${lit?'match':''}${kind?' special-ready '+kind+'-ready':''}" data-id="${c.id}" data-motion-id="${c.id}" aria-label="${describe(c)}${kind?(kind==='bomb'?' 폭탄 가능':' 흔들기 가능'):''}" title="${describe(c)}${kind?(kind==='bomb'?' · 폭탄 가능':' · 흔들기 가능'):''}" ${kind?'aria-haspopup="dialog"':''}><img src="${art(c)}" alt="" draggable="false"><span class="label">${describe(c)}</span>${kind?'<span class="special-chip">'+(kind==='bomb'?'폭탄':'흔들기')+'</span>':''}${c.id===32&&c.k==='쌍피'?'<span class="gukjin-chip">쌍피</span>':''}</${tag}>`
+  return `<${tag} class="card ${getSkin()==='classic'?'classic-card ':''}${lit?'match':''}${kind?' special-ready '+kind+'-ready':''}" data-id="${c.id}" data-motion-id="${c.id}" aria-label="${describe(c)}${kind?(kind==='bomb'?' 폭탄 가능':' 흔들기 가능'):''}" title="${describe(c)}${kind?(kind==='bomb'?' · 폭탄 가능':' · 흔들기 가능'):''}" ${kind?'aria-haspopup="dialog"':''}><img src="${art(c)}" alt="" draggable="false"><span class="label">${describe(c)}</span>${kind?'<span class="special-chip">'+(kind==='bomb'?'폭탄':'흔들기')+'</span>':''}${c.id===32&&c.k==='쌍피'?'<span class="gukjin-chip">쌍피</span>':''}</${tag}>`
  }
  const category=c=>c.k==='광'?0:c.k==='새'||c.k==='열끗'?1:['피','쌍피','조커'].includes(c.k)?3:2
  function piles(cards,counts){

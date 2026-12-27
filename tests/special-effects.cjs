@@ -121,6 +121,6 @@ global.document={createElement:element}
  vm.runInNewContext(snippet+'\npresentSpecial({key:"triple"},{n:1})',scope)
  assert(scope.decisionBusy&&scope.specialBusy);assert.deepEqual(order,['locked','sound']);release()
  await new Promise(r=>setImmediate(r));assert.deepEqual(order,['locked','sound','render','settlement']);assert(!scope.decisionBusy)
- for(const file of ['index.html','online.html'])assert(read(file).includes('src/effects/special.js?v=42'))
+ for(const file of ['index.html','online.html'])assert(read(file).includes('src/effects/special.js?v=45'))
  console.log('Special scenes: real engine events, actual card counts, simultaneous events, shake privacy, 4-seat seller, online fixed win, cancellation, reduced motion and single result order passed')
 })().catch(err=>{console.error(err);process.exitCode=1})

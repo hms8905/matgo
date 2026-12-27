@@ -51,9 +51,10 @@ function createGostopLedger(storage,names=['나','유나','카이'],opts={}){
  }
  function sell(round){
   data.sitter=round.sitter;data.voluntary=round.forced?null:round.sitter
-  if(round.price)apply(round.sitter,round.payers.map(i=>({seat:i,payer:i,points:round.price,factors:[]})),'광팔기 '+round.price+'P씩','sell')
-  save()
+  const row=round.price?apply(round.sitter,round.payers.map(i=>({seat:i,payer:i,points:round.price,factors:[]})),'광팔기 '+round.price+'P씩','sell'):null
+  save();return row
  }
  return {sell,get data(){return data},get saved(){return saved},over,sync,record,restart(){if(over()){data.balance=ids.map(()=>100);data.sitter=null;data.voluntary=null;data.starter=null;data.leader=null;data.carry=0;save()}},reset(){data=fresh();save()}}
 }
 if(typeof module!=='undefined')module.exports=createGostopLedger
+

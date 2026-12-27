@@ -680,3 +680,32 @@ aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a
 #guide[aria-pressed="true"] #guide-state{color:#ffdfac}
 #settings.display-only .settings-body>:not(#display-settings),#settings.display-only .settings-footer{display:none!important}
 @media(max-width:560px){body:not(.online-page)>main>header{height:auto;min-height:30px;flex-wrap:wrap}body:not(.online-page)>main>header nav{flex-wrap:wrap;justify-content:flex-start}#single-mode-dialog{padding:12px}.mode-head h2{font-size:18px}.single-mode-list a{min-height:64px}.single-mode-list a strong{font-size:15px}}
+
+/* V45: participation decisions stay visible from dealing through the final choice. */
+#four-choice{max-height:calc(100dvh - 16px);overflow:auto}
+#four-participation-order{list-style:none;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#four-participation-order li{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:65px;padding:6px 3px;gap:3px;border:1px solid #75615d;border-radius:8px;background:#352934;text-align:center}
+#four-participation-order li small{font-size:10px;color:#cbb9b4;white-space:nowrap}
+#four-participation-order li strong{font-size:14px;color:#fff1df;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#four-participation-order li span{font-size:11px;color:#d4c9c2;line-height:1.25;word-break:keep-all}
+#four-participation-order li[data-self="true"] strong{color:#ffdf9e}
+#four-participation-order li[data-state="asking"]{background:#644c2d;border-color:#ffe2a0;box-shadow:0 0 0 1px #ffe2a060}
+#four-participation-order li:is([data-state="dealer"],[data-state="join"],[data-state="must"],[data-state="auto"]){background:#214d40;border-color:#76b99d}
+#four-participation-order li[data-state="sit"]{background:#4c2b34;border-color:#ce8890}
+#four-participation-order li[data-state="sale"]{background:#62462d;border-color:#f5cd7d;box-shadow:inset 0 0 12px #ffc76620}
+#four-participation-order li[data-state="sale"] span{color:#ffe5a1;font-weight:800}
+#four-deal-note{min-height:1.5em;line-height:1.4}
+#four-summary[data-sale="own"]{color:#ffedac;background:#554024;border:1px solid #dbb46c;font-weight:800}
+#skip-spectator:disabled{opacity:.5;cursor:default}
+.fx-sale .special-sale-points{color:#fff0ad;font-size:clamp(23px,5vw,40px);font-weight:950;line-height:1.1;font-variant-numeric:tabular-nums;text-shadow:0 0 13px #e9ba65aa}
+.fx-sale .special-reveal{flex-wrap:wrap;max-width:100%;gap:4px}
+.fx-sale .special-revealed-card{width:clamp(24px,5.8vw,46px);max-height:14dvh}
+.fx-sale .special-panel{padding-inline:clamp(10px,3vw,24px)}
+@media(max-width:480px){#four-participation-order li{min-height:56px;padding:5px 2px}#four-participation-order li strong{font-size:12px}#four-participation-order li span{font-size:10px}#four-participation-order li small{font-size:9px}}
+@media(max-height:480px){#four-participation-order{margin:3px 0}#four-participation-order li{min-height:42px;padding:3px 2px;gap:1px}#four-participation-order li span{font-size:10px}#four-choice{padding:7px 12px}}
+@media(orientation:landscape) and (max-height:420px){.fx-sale .special-sale-points{font-size:clamp(18px,6dvh,30px);grid-column:1;grid-row:auto}.fx-sale .special-revealed-card{width:auto;max-height:12dvh}.fx-sale .special-panel:has(.special-reveal)>.special-reveal{grid-row:1/5}}
+#four-choice.participation-ready #four-deal-seats,#four-choice.participation-ready #four-deal-source{display:none}
+
+/* V46: the moving face has the same fit and backing as its rendered card. */
+.card-flight.flight-classic img{background:#e60012;object-fit:contain}
+.card-flight.flight-anime img{background:#f9eed1;object-fit:cover}

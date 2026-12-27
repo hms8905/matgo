@@ -90,5 +90,5 @@ for(const size of [2,3,4])for(const h of [12,22])for(const mode of [3,4])for(let
 }
 assert(shouldDrawLead(3,true));assert(!shouldDrawLead(3,false));assert(shouldDrawLead(4,false));assert(!shouldDrawLead(0,true))
 const game=fs.readFileSync(__dirname+'/../src/game.js','utf8')
-assert(game.includes('const fresh=!s||newTable===true||ledger.over()'));assert(game.includes('shouldDrawLead(rules.leadMode,fresh)'));assert(game.includes('settings.close();start(true)'))
+assert.match(game,/const fresh=tournamentMode\?[^:\n]+:!s\|\|newTable===true\|\|ledger.over\(\)/);assert(game.includes('shouldDrawLead(rules.leadMode,fresh)'));assert(game.includes('settings.close();start(true)'))
 console.log('낮장밤일 lead draw: day/night boundary, month and kind order, exact-tie redraw, 2-4 players, online first/reset rounds and page wiring passed')

@@ -18,6 +18,25 @@ function fourTable(e,random=Math.random){
   const prefer=strategy==='ren'?sets*.4:strategy==='mira'?hand.filter(c=>c.m&&hand.filter(x=>x.m===c.m).length>=3).length*.45:strategy==='luna'?hand.filter(c=>c.k==='광').length*.95:strategy==='sia'?hand.filter(c=>c.m&&hand.filter(x=>x.m===c.m).length>=2).length*.2:0
   return quad(hand)||value+prefer>=(level===0?3.5:level===2?4.8:4.2)+bias||random()<.22
  }
+ // Single-player participation sequence. Presentation gets only identities and
+ // decisions (never hands); exactly the same two ordered decisions as before.
+ async function participate(pre,previousVoluntary,choose,onUpdate=()=>{}){
+  const choices={[pre.starter]:'dealer'}
+  let sitter=pre.order[3],forced=true
+  const update=(phase,id=null)=>onUpdate({phase,id,choices:{...choices},sitter,forced})
+  for(const id of pre.order.slice(1,3)){
+   if(previousVoluntary===id){choices[id]='must';await update('decision',id);continue}
+   await update('asking',id)
+   const join=await choose(id)
+   choices[id]=join?'join':'sit'
+   if(!join){sitter=id;forced=false}
+   await update('decision',id)
+   if(!join)break
+  }
+  for(const id of pre.order)if(!choices[id])choices[id]=id===sitter?'sale':'auto'
+  await update('final')
+  return {sitter,forced,choices}
+ }
  function settle(pre,sitter,forced,opt={}){
   const seats=pre.order.filter(i=>i!==sitter)
   // Keep human at local seat 0 when participating; retain clockwise order.
@@ -36,6 +55,7 @@ function fourTable(e,random=Math.random){
   }
   return {ended:s.phase==='end',steps}
  }
- return {prepare,aiJoin,settle,fastForward}
+ return {prepare,aiJoin,participate,settle,fastForward}
 }
 if(typeof module!=='undefined')module.exports=fourTable
+

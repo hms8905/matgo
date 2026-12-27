@@ -1,5 +1,5 @@
 import {createEmoteUI} from './emote-ui.js?v=39'
-import {onlineMotion} from './motion.js?v=42'
+import {onlineMotion} from './motion.js?v=45'
 import {guestSlots,roomSize,slotsOf,guestCount,full,modeName,seatOf,pileSeat,tableOf,tally,applyGuestBatch,liveJoin,guestAt,pendingAt,reservationCount,queueWanted,autoFillDeadline,pendingPromotions} from './session.js?v=33'
 const $=id=>document.getElementById(id)
 // 2 players: 1:1 맞고. 3 players: 고스톱. 4 players: 고스톱 where three play each round and
@@ -14,7 +14,7 @@ const msg=(s)=>{$('notice').textContent=s}
 const show=name=>{syncEmotes(name==='match');if(name!=='match')$('achievements-open').disabled=false;for(const id of ['lobby','waiting','match'])$(id).hidden=id!==name;document.body.classList.toggle('in-match',name==='match');const p=name==='match'?$('online-side'):document.querySelector('.online-shell');if($('notice').parentElement!==p)p.append($('notice'))}
 const storageKey='moonlit-online-session-v27'
 let emoteUI=null
-let api,art,board,picker,skin='classic',roomCode=null,room=null,seat=null,view=null,match=null,busy=false,working=false,connected=false,unsubs=[],clearPresence=null,pendingCommands={},lastPublish=-1,presenceMap={},absentSince={},waitingSince=0,lastRefresh=0,autoPoll=0,actionPending=0,fillRequested=false,observer=null
+let api,art,board,picker,skin='classic',classicAvailable=true,pendingSkin=null,roomCode=null,room=null,seat=null,view=null,match=null,busy=false,working=false,connected=false,unsubs=[],clearPresence=null,pendingCommands={},lastPublish=-1,presenceMap={},absentSince={},waitingSince=0,lastRefresh=0,autoPoll=0,actionPending=0,fillRequested=false,observer=null
 let presenceLoaded=false,peerLostAt=0,remoteClosed=null,closingRemote=false,lastExitRev=-1
 let resultStage=null,resultTimer=null,refreshEndReport=false
 let achievementStorage;try{achievementStorage=window.localStorage}catch{}
@@ -87,7 +87,7 @@ function renderJoin(v,locked){
  const list=document.createElement('ol');list.className='four-join-order'
  j.order.forEach((id,k)=>{
   const li=document.createElement('li'),c=j.choices[id]
-  li.textContent=name(id)+' · '+(k===0?'선 · 참가':c==='join'?'참가':c==='sit'?'포기':c==='must'?'참가 (연속 포기 불가)':j.asking===id?'결정 중…':k===3?'둘 다 참가하면 광을 팝니다':'대기')
+  li.textContent=(k+1)+' · '+name(id)+' · '+(k===0?'선 · 참가':c==='join'?'참가':c==='sit'?'포기':c==='must'?'참가 (연속 포기 불가)':j.asking===id?'결정 중…':k===3?'둘 다 참가하면 광을 팝니다':'대기')
   if(j.asking===id)li.className='asking';list.append(li)
  })
  const hand=document.createElement('div');hand.className='row four-join-cards';hand.innerHTML=j.hand.map(c=>board.card(c)).join('')
@@ -129,7 +129,8 @@ function render(v=presented||view,locked=false){
  if(v.phase==='join'){renderRoundResult($('round-result'),null);renderJoin(v,locked);return}
  if($('four-join').open)$('four-join').close()
  const i=v.seat,me=v.me??v.seat,n=v.handCounts.length,who=k=>k===i&&!v.spectator?'나':names(v)[k]||'상대',own=!v.spectator&&v.actor===i&&Date.now()>actionPending,can=own&&connected&&!locked
- const T=v.table,sitInfo=T&&T.sitter!=null?' · '+(T.sitter===me?'나':T.names[T.sitter])+' '+(T.forced?'광팔기'+(T.price?' '+T.price+'P씩':''):'포기'):''
+ const T=v.table,saleRow=T?.price?T.rows?.find(r=>r.n===v.round&&r.kind==='sell'&&r.winner===T.sitter):null,saleGain=saleRow?saleRow.after[T.sitter]-saleRow.before[T.sitter]:T?.sold===0?0:null
+ const sitInfo=T&&T.sitter!=null?' · '+(T.sitter===me?'나':T.names[T.sitter])+' '+(T.forced?(T.sold?'광팔기 '+T.sold+'장'+(saleGain!=null?' · +'+saleGain+'P 획득':''):'광팔기 대상 · 판매할 패 없음'):'자진 포기 · 보상 없음'):''
  show('match');$('match-round').textContent=v.round+'판 · '+(T?'온라인 4인 고스톱':n===3?'온라인 3인 고스톱':'온라인 맞고')+sitInfo;$('match-code').textContent='방 '+roomCode;renderRoster()
  board.render(v,{names:names(v),difficulty:v.players?v.players.map(p=>p.ai&&p.level!=null?p.level:null):null,locked:!can,onReport:report})
  if(v.spectator)$('hand').innerHTML='<span class="spectator-hand">이번 판은 관전 중입니다</span>'
@@ -179,15 +180,25 @@ function accept(next){
  if(next.phase!=='end')achievementUI.close()
  if(next.achievement&&roomCode&&room)achievementUI.record({...next.achievement,online:true},'online:'+roomCode+':'+room.created+':'+(next.me??next.seat)+':'+next.achievement.serial)
  view=next;actionPending=0;syncEmotes()
- if(!presented&&!motionBusy&&next.rev!==0&&!next.entry){presented=next;render();return}
+ if(!presented&&!motionBusy&&next.rev!==0&&!next.entry){applyQueuedSkin(null,next);presented=next;render();return}
  presentationQueue.push(next);drainPresentation()
+}
+function applyQueuedSkin(previous,next){
+ if(pendingSkin===null||previous&&previous.round===next.round&&!(previous.phase==='end'&&next.phase!=='end'))return
+ skin=pendingSkin;pendingSkin=null;updateCardSkinSelect($('card-skin'),skin,classicAvailable)
+}
+function queueSkin(value){
+ const selected=normalizeCardSkin(value,classicAvailable)
+ if(view||motionBusy)pendingSkin=selected
+ else{skin=selected;pendingSkin=null}
+ updateCardSkinSelect($('card-skin'),selected,classicAvailable)
 }
 async function drainPresentation(){
  if(motionBusy)return
  const token=presentationGeneration;motionBusy=true
  try{
   while(presentationQueue.length&&token===presentationGeneration){
-   const next=presentationQueue.shift()
+   const next=presentationQueue.shift();applyQueuedSkin(presented,next)
    if(next.phase!=='lead')leadPicker?.close()
    try{if(motion)await motion.run(presented,next,(v,locked)=>{if(token===presentationGeneration)render(v,locked||presentationQueue.length>0)})
     else render(next,true)
@@ -374,7 +385,7 @@ function setSize(n){
 }
 async function leaveLocal(message){
  achievementUI.close();achievementUI.flush();achievementUI.beginRound()
- await detach();resetResult();remoteClosed=null;closingRemote=false;presenceLoaded=false;peerLostAt=0;lastExitRev=-1;picker?.cancel();leadPicker?.close();if($('box').open)$('box').close();if($('four-join').open)$('four-join').close();presentationGeneration++;presentationQueue=[];motion?.cancel();renderRoundResult($('round-result'),null);motionBusy=false;presented=null;roomCode=null;room=null;seat=null;view=null;match=null;pendingCommands={};presenceMap={};lastPublish=-1;actionPending=0;absentSince={};fillRequested=false;autoFillAt=0;queueOpen=null;setSize(2);saveRoom();show('lobby');enable();msg(message||'대기실로 돌아왔습니다.')
+ await detach();resetResult();remoteClosed=null;closingRemote=false;presenceLoaded=false;peerLostAt=0;lastExitRev=-1;picker?.cancel();leadPicker?.close();if($('box').open)$('box').close();if($('four-join').open)$('four-join').close();presentationGeneration++;presentationQueue=[];motion?.cancel();renderRoundResult($('round-result'),null);motionBusy=false;presented=null;roomCode=null;room=null;seat=null;view=null;match=null;pendingCommands={};presenceMap={};lastPublish=-1;actionPending=0;absentSince={};fillRequested=false;autoFillAt=0;queueOpen=null;setSize(2);saveRoom();applyQueuedSkin(null,null);show('lobby');enable();msg(message||'대기실로 돌아왔습니다.')
 }
 async function closeRemote(message,fetchFinal=false){
  if(closingRemote||remoteClosed||!roomCode)return
@@ -639,9 +650,11 @@ function bindBoard(){
 async function init(){
  if(location.protocol==='file:')return
  try{
-  const legacy=await createCardArt();try{skin=localStorage.getItem('moonlit-card-skin-v13')||'classic'}catch{}
-  $('card-skin').value=skin==='anime'?'anime':'classic';$('gallery-open').disabled=false
-  art=createSkinArt(legacy,HWATU_CLASSIC,()=>skin)
+  const legacy=await createCardArt(),classicArt=typeof HWATU_CLASSIC==='undefined'?[]:HWATU_CLASSIC
+  classicAvailable=hasClassicCardSet(classicArt);skin=readCardSkin('classic',classicAvailable)
+  updateCardSkinSelect($('card-skin'),skin,classicAvailable);$('gallery-open').disabled=false
+  art=createSkinArt(legacy,classicArt,()=>skin)
+  window.addEventListener('storage',event=>{if(event.key===cardSkinKey&&(event.newValue==='classic'||event.newValue==='anime'))queueSkin(event.newValue)})
   bindBoard()
   picker=createSpecialPicker({art,describe:c=>c.m?c.m+'월 '+c.k:'조커 '+(view?.rules||rules).jokerPip+'피',getView:()=>presented,getToken:()=>view?.rev,onChoose:send})
   window.addEventListener('resize',()=>board.fitCards())
@@ -658,5 +671,5 @@ $('sound').onclick=()=>sounds.toggle($('sound'))
 $('gallery-open').onclick=()=>{if(board)showCardGallery({cards:e.cards,card:board.card,cardSkin:skin})}
 $('box').addEventListener('close',()=>{if(!$('box').open){$('history').classList.remove('gallery','statement');if(!motionBusy&&view?.phase==='end')render()}})
 $('card-skin').value=skin
-$('card-skin').onchange=()=>{skin=$('card-skin').value==='anime'?'anime':'classic';try{localStorage.setItem('moonlit-card-skin-v13',skin)}catch{}}
+$('card-skin').onchange=()=>{const selected=normalizeCardSkin($('card-skin').value,classicAvailable);queueSkin(selected);try{localStorage.setItem(cardSkinKey,selected)}catch{}}
 init()

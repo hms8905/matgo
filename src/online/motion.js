@@ -57,7 +57,9 @@ export function onlineMotion({art,cards,element,sounds,names,score=null}){
    await dealer.board(element('game-board'),next.seat,next.starter??next.actor,next.handCounts.length)
    if(token!==generation)return
    // Joining/initial deal can itself settle a bright sale or automatic total.
-   const sale=next.table?brightSaleNotice(next.table,next.me,next.table.names):null
+   const table=next.table,receipt=table?.price?table.rows?.find(r=>r.n===next.round&&r.kind==='sell'&&r.winner===table.sitter):null
+   const saleCards=table?.sitter===next.me&&previous?.phase==='join'&&previous.me===next.me&&previous.round===next.round?(previous.join?.hand||[]).filter(c=>c.k==='광'||(previous.join?.sale?.sellDouble&&c.k==='쌍피')):[]
+   const sale=table?brightSaleNotice({...table,receipt,saleCards},next.me,table.names):null
    const fixed=specialNotice({fixed:next.fixedSpecial,actor:next.winner,seat:self,names:labels})
    for(const notice of [sale,fixed].filter(Boolean)){
     if(token!==generation)return

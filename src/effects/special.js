@@ -53,7 +53,8 @@ function specialNotice({events=[],kind,actor,seat,names=[],reveal=[],selectedId=
  for(const b of bonuses)extras.push(b.label+' 보상 기준 '+b.points+'P')
  const revealed=main.key==='shake'?reveal.filter(c=>Number.isInteger(c?.id)&&c.id>=0&&c.id<48&&Number.isInteger(c.m)&&c.m>=1&&c.m<=12).slice(0,3):[]
  return {...main,who:actor===seat?'나':names[actor]||'상대',own:actor===seat,extras,month:events.map(s=>typeof s==='string'?s.match(/^(\d+)월 (?:폭탄|흔들기)/)?.[1]:null).find(Boolean)||null,
-  // Shake is the only event permitted to display unplayed cards. Never infer them from private state.
+  // Only explicitly public shake cards are displayed by this event parser.
+  // Seller-only cards are handled separately in brightSaleNotice.
   cards:revealed,selectedId:revealed.some(c=>c.id===selectedId)?selectedId:null}
 }
 // Compare only public captured cards at a completed turn boundary. Hand
@@ -74,9 +75,21 @@ function stolenCardIds(before=[],after=[],actor){
  const ids=new Set(before.flatMap((a,k)=>k===actor?[]:a.map(c=>c.id)))
  return (after[actor]||[]).filter(c=>ids.has(c.id)&&['피','쌍피','조커'].includes(c.k)).map(c=>c.id)
 }
-function brightSaleNotice({forced,sold,price,sitter},seat,names){
+// A sale receipt is public point accounting; actual receipts may be capped by
+// the payers' remaining balances. Only the seller's own known cards can appear.
+function brightSaleNotice({forced,sold,price,sitter,receipt=null,saleCards=[]},seat,names){
  if(!forced||!Array.isArray(names)||!Number.isInteger(sitter)||sitter<0||sitter>=names.length)return null
- return {key:'sale',...specialThemes.sale,who:sitter===seat?'나':names[sitter]||'상대',own:sitter===seat,cards:[],extras:[],caption:sold?('광·쌍피 '+sold+'장 · 각 '+price+'P 기준'):'판매할 광·쌍피 없음'}
+ const own=sitter===seat,valid=receipt?.kind==='sell'&&receipt.winner===sitter&&Array.isArray(receipt.before)&&Array.isArray(receipt.after)
+ const received=valid?receipt.after[sitter]-receipt.before[sitter]:sold?null:0
+ const delta=valid?receipt.after[seat]-receipt.before[seat]:null
+ const total=Number.isFinite(received)&&received>=0?received:null
+ const cards=own&&Array.isArray(saleCards)?saleCards.filter(c=>Number.isInteger(c?.id)&&c.id>=0&&c.id<48&&Number.isInteger(c.m)&&c.m>=1&&c.m<=12&&['광','쌍피'].includes(c.k)).slice(0,7):[]
+ const revealed=cards.length===sold&&new Set(cards.map(c=>c.id)).size===cards.length?cards:[]
+ const extras=[]
+ if(!own&&delta<0)extras.push('내 지출 '+Math.abs(delta)+'P')
+ if(receipt?.capped&&valid)extras.push('잔액 한도 적용')
+ const caption=sold?(revealed.length?['광','쌍피'].map(k=>{const n=revealed.filter(c=>c.k===k).length;return n?k+' '+n+'장':''}).filter(Boolean).join(' · ')+' 판매':'판매 패 '+sold+'장')+' · 각 '+price+'P 기준':'판매할 광·쌍피 없음'
+ return {key:'sale',...specialThemes.sale,title:own&&total>0?'광팔기 성공!':sold?'광팔기!':'광팔기',who:own?'나':names[sitter]||'상대',own,cards:revealed,extras,caption,pointText:total===null?null:total>0?'+'+total+'P':'0P',ms:own?1800:1200}
 }
 function createSpecialEffect(element,{art=()=>'',reduced=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches}={}){
  let timer=null,finish=null
@@ -93,13 +106,14 @@ function createSpecialEffect(element,{art=()=>'',reduced=()=>typeof matchMedia==
   const headline=make('strong','special-headline',notice.title)
   const caption=make('span','special-caption',notice.caption)
   panel.append(owner,emblem,headline,caption)
+  if(notice.key==='sale'&&notice.pointText!=null)panel.append(make('b','special-sale-points',notice.pointText))
   if(['bomb','shake'].includes(notice.key)){
    const multiplier=make('span','special-multiplier','×2');multiplier.setAttribute('aria-hidden','true');panel.append(multiplier)
   }
   if(notice.cards?.length){const row=make('div','special-reveal');for(const c of notice.cards){const img=make('img','special-revealed-card');img.src=art(c);img.alt=c.m+'월 '+c.k+(c.id===notice.selectedId?' · 낼 패':'');if(c.id===notice.selectedId)img.className+=' selected-reveal';row.append(img)}panel.append(row)}
   if(notice.extras?.length){const row=make('div','special-extras');for(const label of notice.extras)row.append(make('span','special-chip-result',label));panel.append(row)}
   element.replaceChildren(atmosphere,panel);element.hidden=false
-  return new Promise(resolve=>{finish=resolve;timer=setTimeout(cancel,reduced()?Math.min(notice.ms,650):notice.ms)})
+  return new Promise(resolve=>{finish=resolve;timer=setTimeout(cancel,reduced()?Math.min(notice.ms,notice.key==='sale'?1100:650):notice.ms)})
  }
  return {show,cancel}
 }

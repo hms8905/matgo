@@ -1,7 +1,7 @@
-import {STICKERS,emoteImage,createEmoteChannel} from './emotes.js?v=38'
+import {STICKERS,emoteImage,createEmoteChannel,emoteSeat} from './emotes.js?v=39'
 export function createEmoteUI({button,panel,grid,mute,bubbles,status,storage}){
  const timers=new Map(),buttons=[],pref='moonlit-emotes-muted'
- let muted=false,tick=null
+ let muted=false,tick=null,boardView=null
  try{muted=storage?.getItem(pref)==='1'}catch{}
  function clearBubble(slot){
   const old=timers.get(slot)
@@ -16,14 +16,38 @@ export function createEmoteUI({button,panel,grid,mute,bubbles,status,storage}){
   const top=r.bottom+h+pad<=window.innerHeight?r.bottom+5:Math.max(pad,r.top-h-5)
   panel.style.left=left+'px';panel.style.top=top+'px'
  }
+ function positionBubble(item){
+  const {el,slot,name,own,caption,role}=item,where=emoteSeat(slot,boardView,own)
+  const base=document.getElementById(where.anchor),label=base?.querySelector('strong')||base
+  const anchor=label?.getBoundingClientRect(),seat=base?.getBoundingClientRect()
+  el.dataset.side=where.side;el.dataset.anchor=where.anchor
+  role.textContent=where.role;caption.textContent=name
+  const w=el.offsetWidth,h=el.offsetHeight,pad=5
+  if(!anchor?.width||!seat?.width||!w||!h){el.hidden=true;return}
+  el.hidden=false
+  // Attach to the sender's name, not the timing/order of received messages.
+  // Clamp within the seat and viewport. The lower seat pops upward.
+  const min=Math.max(pad,seat.left),max=Math.min(window.innerWidth-w-pad,seat.right-w)
+  const x=Math.max(pad,Math.min(Math.max(min,anchor.left),Math.max(min,max),window.innerWidth-w-pad))
+  const top=where.anchor==='me'?anchor.top-h-6:anchor.bottom+4
+  const y=Math.max(pad,Math.min(top,window.innerHeight-h-pad))
+  el.style.left=x+'px';el.style.top=y+'px'
+ }
+ function layout(v=boardView){
+  if(boardView&&v?.round!==boardView.round)clearAll()
+  boardView=v
+  for(const item of timers.values()){item.el.hidden=false;positionBubble(item)}
+ }
  function showSticker({slot,name,id,own}){
   if(muted&&!own)return
   clearBubble(slot)
   const el=document.createElement('div');el.className='emote-bubble'+(own?' own':'')
+  const role=document.createElement('span');role.className='emote-role'
+  const caption=document.createElement('strong');caption.className='emote-sender';caption.title=name
   const img=document.createElement('img');img.src=emoteImage(id);img.alt=STICKERS[id]
-  const caption=document.createElement('span');caption.textContent=own?'나':name
-  el.append(img,caption);bubbles.append(el)
-  timers.set(slot,{el,own,timer:setTimeout(()=>clearBubble(slot),2100)})
+  el.append(role,caption,img);bubbles.append(el)
+  const item={el,slot,name,own,caption,role,timer:setTimeout(()=>clearBubble(slot),2900)}
+  timers.set(slot,item);positionBubble(item)
  }
  function update(s){
   button.hidden=!s.visible;button.disabled=!s.ready
@@ -54,6 +78,6 @@ export function createEmoteUI({button,panel,grid,mute,bubbles,status,storage}){
  })
  document.addEventListener('pointerdown',ev=>{if(!panel.hidden&&!panel.contains(ev.target)&&!button.contains(ev.target))close(false)})
  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!panel.hidden){ev.preventDefault();close(true)}})
- window.addEventListener('resize',place)
- return {sync:channel.sync,reset(){channel.reset();clearAll()}}
+ window.addEventListener('resize',()=>{place();layout()})
+ return {sync:channel.sync,layout,reset(){channel.reset();clearAll();boardView=null}}
 }

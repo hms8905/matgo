@@ -68,3 +68,23 @@ export function createEmoteChannel({onSticker=()=>{},onState=()=>{},clock=Date.n
  }
  return {sync,send,reset,state}
 }
+
+// Public four-player seat order follows fourTable.settle(): omit the sitter,
+// rotate to identity 0 when present. Never match a player by nickname.
+export function emoteSeat(slot,v,own=false){
+ const id=SLOTS.indexOf(slot),n=v?.handCounts?.length
+ if(id<0||![2,3].includes(n)||!Number.isInteger(v?.seat)||v.seat<0||v.seat>=n||['lead','join'].includes(v.phase))return {anchor:'match-round',role:own?'나':'플레이어',side:own?'own':'spectator'}
+ let identities=Array.from({length:n},(_,i)=>i)
+ if(v.table&&v.table.sitter!=null){
+  if(id===v.table.sitter)return {anchor:'match-round',role:own?'나 · 관전':'관전 중',side:own?'own':'spectator'}
+  const seats=v.table.order?.filter(i=>i!==v.table.sitter)
+  if(!seats||seats.length!==n||new Set(seats).size!==n)return {anchor:'match-round',role:own?'나':'플레이어',side:own?'own':'spectator'}
+  const zero=seats.indexOf(0)
+  identities=zero>0?seats.slice(zero).concat(seats.slice(0,zero)):seats
+ }
+ const k=identities.indexOf(id)
+ if(k<0)return {anchor:'match-round',role:own?'나':'플레이어',side:own?'own':'spectator'}
+ const position=(k-v.seat+n)%n
+ if(position===0)return {anchor:'me',role:own?'나':v.spectator?'하단 플레이어':'플레이어',side:own?'own':'bottom'}
+ return {anchor:position===1?'ai':'ai2',role:n===2?'상대':position===1?'왼쪽 상대':'오른쪽 상대',side:position===1?'left':'right'}
+}

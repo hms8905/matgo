@@ -9,7 +9,30 @@ function createGameSound(){
   filter.type='bandpass';filter.frequency.value=capture?1200:1900;filter.Q.value=.85
   gain.gain.value=.15;src.buffer=buffer;src.connect(filter);filter.connect(gain);gain.connect(audio.destination);src.start()
  }
+ // A short plastic-on-plastic attack plus a dry low-mid body. Each hit
+ // is scheduled on contact, not when the deck first starts moving.
+ function impactSound(kind='match'){
+  if(muted||!audio||audio.state!=='running')return
+  const profiles={miss:[.105,1700,260,1],match:[.28,3200,430,1],jjok:[.30,3700,570,1],ttadak:[.23,3100,450,2],ppuk:[.24,1150,125,1],recover:[.29,2450,300,2],self:[.29,2700,340,2],last:[.27,2500,290,1],bomb:[.27,1900,155,3]}
+  const [volume,frequency,body,hits]=profiles[kind]||profiles.match,now=audio.currentTime
+  const sr=audio.sampleRate,duration=.055,b=audio.createBuffer(1,Math.ceil(sr*duration),sr),v=b.getChannelData(0)
+  for(let i=0;i<v.length;i++){
+   const t=i/sr
+   v[i]=(Math.random()*2-1)*(Math.exp(-t/.0045)*.75+Math.exp(-t/.015)*.25)
+  }
+  for(let n=0;n<hits;n++){
+   const start=now+n*(kind==='bomb'?.049:.064),amp=volume*(n===0?1:.75)
+   const src=audio.createBufferSource(),filter=audio.createBiquadFilter(),g=audio.createGain()
+   filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=.9;src.buffer=b
+   g.gain.setValueAtTime(amp,start);src.connect(filter);filter.connect(g);g.connect(audio.destination);src.start(start)
+   const osc=audio.createOscillator(),bodyGain=audio.createGain()
+   osc.type='triangle';osc.frequency.setValueAtTime(body,start);osc.frequency.exponentialRampToValueAtTime(body*.53,start+.033)
+   bodyGain.gain.setValueAtTime(.0001,start);bodyGain.gain.exponentialRampToValueAtTime(amp*.48,start+.0015);bodyGain.gain.exponentialRampToValueAtTime(.0001,start+.041)
+   osc.connect(bodyGain);bodyGain.connect(audio.destination);osc.start(start);osc.stop(start+.044)
+  }
+ }
  function specialSound(bomb){
+  if(bomb){impactSound('bomb');return}
   if(muted||!audio||audio.state!=='running')return
   const now=audio.currentTime
   // Distinct short, synthetic game effects, no external audio assets.
@@ -46,5 +69,5 @@ function createGameSound(){
   try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{}
  }
  function toggle(button){muted=!muted;button.textContent=muted?'효과음 꺼짐':'효과음 켜짐';button.setAttribute('aria-pressed',String(!muted));if(!muted){unlockAudio();sound()}}
- return {sound,specialSound,eventSound,unlockAudio,toggle}
+ return {sound,impactSound,specialSound,eventSound,unlockAudio,toggle}
 }

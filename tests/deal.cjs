@@ -56,7 +56,7 @@ const el=face=>{const classes=new Set();return {classes,classList:{add:k=>classe
  const nodes=new Map()
  const $=id=>{if(!nodes.has(id))nodes.set(id,{replaceChildren(){}});return nodes.get(id)}
  let targets=[],paints=0,locked
- const ctx=vm.createContext({$,s:{phase:'play',turn:0,log:[],events:[],result:''},timer:0,clearTimeout(){},starting:false,dealing:true,decisionBusy:false,tournamentMode:true,three:false,four:false,
+ const ctx=vm.createContext({$,s:{phase:'play',turn:0,log:[],events:[],result:''},timer:0,clearTimeout(){},starting:false,dealing:true,decisionBusy:false,impactBusy:false,tournamentMode:true,three:false,four:false,
   updateTournament(){},showingOutcome:()=>false,contract:{board:()=>({})},spectator:()=>false,balances:()=>[100,100],title:['나','AI'],rules:{difficulty:1},
   board:{render(v,options){paints++;locked=options.locked;targets=[el(true),el(false),el(true)];return {mine:false,pick:false,actions:[]}}},
   tally:()=>'',renderRoundResult(){},fitCards(){}})
@@ -81,5 +81,10 @@ const el=face=>{const classes=new Set();return {classes,classList:{add:k=>classe
  assert([hand,back,field].every(x=>!x.classes.has('deal-pending')))
  vm.runInContext('dealing=false;render()',ctx)
  assert.equal(paints,2);assert.equal(locked,false,'input restored after dealing')
+ vm.runInContext("impactBusy=true;decisionBusy=true;render()",ctx)
+ assert.equal(paints,2,'ordinary paint cannot reveal cards during draw flight')
+ vm.runInContext("render('impact')",ctx);assert.equal(paints,3);assert(locked)
+ vm.runInContext("impactBusy=false;decisionBusy=false;render()",ctx)
+ assert.equal(paints,4);assert(!locked)
  console.log('Tournament popup-close race: card nodes remain hidden until their own flight finishes; input restored afterward')
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -1,5 +1,5 @@
-import {createEmoteUI} from './emote-ui.js?v=38'
-import {onlineMotion} from './motion.js?v=33'
+import {createEmoteUI} from './emote-ui.js?v=39'
+import {onlineMotion} from './motion.js?v=39'
 import {guestSlots,roomSize,slotsOf,guestCount,full,modeName,seatOf,pileSeat,tableOf,tally,applyGuestBatch,liveJoin,guestAt,pendingAt,reservationCount,queueWanted,autoFillDeadline,pendingPromotions} from './session.js?v=33'
 const $=id=>document.getElementById(id)
 // 2 players: 1:1 맞고. 3 players: 고스톱. 4 players: 고스톱 where three play each round and
@@ -81,7 +81,7 @@ function renderRoster(){
  el.textContent=[count?'다음 판 예약 '+count+'명':'',vacancies?'AI 빈자리 '+vacancies+'명':''].filter(Boolean).join(' · ')
 }
 function renderJoin(v,locked){
- show('match');$('match-round').textContent=v.round+'판 · 온라인 4인 고스톱';$('match-code').textContent='방 '+roomCode;renderRoster()
+ emoteUI?.layout(null);show('match');$('match-round').textContent=v.round+'판 · 온라인 4인 고스톱';$('match-code').textContent='방 '+roomCode;renderRoster()
  const j=v.join,name=id=>id===v.me?'나':v.players[id]?.name||'플레이어',dlg=$('four-join'),body=$('four-join-body'),actions=$('four-join-actions')
  body.replaceChildren();actions.replaceChildren()
  const list=document.createElement('ol');list.className='four-join-order'
@@ -104,7 +104,7 @@ function renderJoin(v,locked){
  $('record').textContent=(t=>t.wins+'승 '+t.losses+'패 '+t.draws+'무 · 관전 '+t.spectated+' · 포인트 내역')(tally(v))
 }
 function renderLead(v,locked){
- show('match');$('match-round').textContent=v.round+'판 · '+modeName(size);$('match-code').textContent='방 '+roomCode;renderRoster()
+ emoteUI?.layout(null);show('match');$('match-round').textContent=v.round+'판 · '+modeName(size);$('match-code').textContent='방 '+roomCode;renderRoster()
  renderRoundResult($('round-result'),null)
  if($('four-join').open)$('four-join').close()
  if($('box').open)$('box').close()
@@ -163,7 +163,7 @@ function render(v=presented||view,locked=false){
  if(v.phase!=='end'&&v.carry)$('status').textContent+=' · 나가리 ×'+2**v.carry
  const {wins,draws,losses,spectated}=tally(v)
  $('record').textContent=wins+'승 '+losses+'패 '+draws+'무'+(T?' · 관전 '+spectated:'')+' · 포인트 내역'
- board.fitCards()
+ board.fitCards();emoteUI?.layout(v)
 }
 // Snapshots may arrive during a previous animation. Keep the input locked until
 // the latest revision is presented, and never replay the same revision on refresh.
@@ -621,7 +621,7 @@ setInterval(async()=>{
 function bindBoard(){
  board=createBoardUI({e,art,getSkin:()=>skin,getRules:()=>view?.rules||rules})
  motion=onlineMotion({art,cards:e.cards,element:$,sounds,names})
- observer?.disconnect();observer=new ResizeObserver(()=>requestAnimationFrame(()=>board.fitCards()));observer.observe($('hand'));observer.observe($('field'))
+ observer?.disconnect();observer=new ResizeObserver(()=>requestAnimationFrame(()=>{board.fitCards();emoteUI?.layout()}));observer.observe($('hand'));observer.observe($('field'))
  for(const id of ['field','hand'])$(id).onclick=ev=>{
   if(!presented||['join','lead'].includes(presented.phase)||presented.spectator||motionBusy||!connected||terminated()||peerLostAt||presented.rev!==view?.rev||Date.now()<actionPending)return
   if(ev.target.closest('[data-bomb-draw]')){send({type:'bomb-draw'});return}

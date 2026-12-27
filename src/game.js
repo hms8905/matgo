@@ -3,10 +3,10 @@ async function game(){
  const mode=new URLSearchParams(location.search).get('mode'),tournamentMode=mode==='tournament',four=mode==='four',three=four||mode==='gostop',playerCount=three?3:2
  document.body.classList.toggle('tournament-mode',tournamentMode);
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
- $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=38':'?mode=gostop&v=38';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=38':'?mode=four&v=38'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V38 · 4인':'달빛고스톱 V38'}
- $('online-link').href='online.html?v=38'+(four?'&mode=four':three?'&mode=gostop':'')
- if(tournamentMode){$('game-title').textContent='달빛 토너먼트';document.title='달빛 토너먼트 V38';$('mode-switch').textContent='일반 맞고';$('mode-switch').href='?v=38';$('tournament-open').hidden=false;$('tournament-progress').hidden=false;document.querySelector('#rules p').textContent='8인 토너먼트 · 대결마다 각 100P 시작. 2승을 먼저 얻거나 상대가 0P가 되면 다음 라운드에 진출합니다. 나가리는 재경기하며 완료한 판까지 저장합니다. 진행 중인 판은 새로고침 시 다시 시작합니다.'}
+ $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=39':'?mode=gostop&v=39';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=39':'?mode=four&v=39'
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V39 · 4인':'달빛고스톱 V39'}
+ $('online-link').href='online.html?v=39'+(four?'&mode=four':three?'&mode=gostop':'')
+ if(tournamentMode){$('game-title').textContent='달빛 토너먼트';document.title='달빛 토너먼트 V39';$('mode-switch').textContent='일반 맞고';$('mode-switch').href='?v=39';$('tournament-open').hidden=false;$('tournament-progress').hidden=false;document.querySelector('#rules p').textContent='8인 토너먼트 · 대결마다 각 100P 시작. 2승을 먼저 얻거나 상대가 0P가 되면 다음 라운드에 진출합니다. 나가리는 재경기하며 완료한 판까지 저장합니다. 진행 중인 판은 새로고침 시 다시 시작합니다.'}
 
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)
@@ -70,7 +70,7 @@ async function game(){
  const strategyOfSeat=k=>strategyOfId(three?aiIds[k]:characterId)
  const describe=c=>c.m?c.m+'월 '+c.k:'조커 '+rules.jokerPip+'피'
  const points=a=>score(a,rules)
- let s,timer,labels=false,drawDelay=620,decisionBusy=false,specialBusy=false,dealing=false
+ let s,timer,labels=false,drawDelay=620,decisionBusy=false,specialBusy=false,dealing=false,impactBusy=false
  const decision=createDecisionEffect($('decision-effect')),specialEffect=createSpecialEffect($('special-effect'),{art})
  let outcomeTimer=null,settlementReady=false
  const showingOutcome=()=>s?.phase==='end'&&!settlementReady
@@ -143,7 +143,7 @@ async function game(){
  // The deal animation holds references to the freshly rendered card nodes.
  // A delayed dialog close must never replace them while they're hidden.
  function render(prepareDeal=false){
-  if(starting||!s||(dealing&&prepareDeal!==true))return
+  if(starting||!s||(dealing&&prepareDeal!==true)||(impactBusy&&prepareDeal!=='impact'))return
   clearTimeout(timer)
   $('new').disabled=showingOutcome()||dealing||decisionBusy
   if(tournamentMode){$('tournament-open').disabled=showingOutcome()||dealing||decisionBusy;updateTournament()}
@@ -161,7 +161,7 @@ async function game(){
   $('record').textContent=tally()+' · 포인트 내역 ›'
   renderRoundResult($('round-result'),showingOutcome()&&!decisionBusy&&!dealing?roundResult({winner:s.winner,me:0,names:title,spectator:spectator(),delta:s.result==='대결 종료'?null:ledger.data.rows[0]?.delta,round:s.result==='대결 종료'?null:ledger.data.rows[0]?.n,final:ledger.over()||!!tourMatch()?.winner,saleEnded:!!s.saleEnded}):null)
   if(dealing){$('status').textContent='패를 나누는 중…';fitCards();return}
-  if(decisionBusy){$('status').textContent=specialBusy?'특수 상황 연출 중…':'고 · 스톱 선언';fitCards();return}
+  if(decisionBusy){$('status').textContent=impactBusy?'뒷패 확인 중…':specialBusy?'특수 상황 연출 중…':'고 · 스톱 선언';fitCards();return}
   if(s.phase==='end'){
    if(settlementReady&&!$('box').open){$('buttons').innerHTML='<button id="again">결산 확인</button>';$('again').onclick=()=>report(s.result==='대결 종료'?null:ledger.data.rows[0])}
    fitCards();return
@@ -204,7 +204,7 @@ async function game(){
  const picker=createSpecialPicker({art,describe,getView:()=>contract.board(s,0),getToken:()=>s,onChoose:a=>{unlockAudio();const r=contract.resolve(s,0,a);if(r.ok)move(r.x)}})
  function openSpecial(action,selected){clearTimeout(timer);picker.open(action,selected)}
  function clearEffect(){
-  specialBusy=false;specialEffect.cancel();drawDelay=620
+  impactBusy=false;specialBusy=false;specialEffect.cancel();drawDelay=620
  }
  function noticeFor(events,actor,kind,reveal=[]){
   const fixed=s.phase==='end'?s.settlement:null
@@ -212,14 +212,14 @@ async function game(){
  }
  // Keep the next action and final result behind the cut-in. Card flights run
  // concurrently; cancelling/spectator skipping cannot resume an obsolete round.
- function presentSpecial(notices,entry){
+ function presentSpecial(notices,entry,impactKind=null){
   const queue=[].concat(notices||[]).filter(Boolean)
   if(!queue.length){render();if(entry)finishRound(entry);return}
   const current=s;specialBusy=true;decisionBusy=true;render()
   ;(async()=>{
    for(const notice of queue){
     if(s!==current||!specialBusy)return
-    eventSound(notice.key);await specialEffect.show(notice)
+    if(!impactReplacesEvent(impactKind,notice.key))eventSound(notice.key);await specialEffect.show(notice)
    }
    if(s!==current||!specialBusy)return
    specialBusy=false;decisionBusy=false
@@ -237,6 +237,32 @@ async function game(){
   if(!start||!target)return
   const center=via?{...via,width:start.width*1.1,height:start.height*1.1}:null
   flights.fly({src:art(cards[id]),from:start,target,via:center,duration:via?470:365})
+ }
+ function presentDraw(played,plan,old,deck,field,gained,notice,entry){
+  const current=s;impactBusy=true;decisionBusy=true;render('impact')
+  const targetOf=id=>document.querySelector('.table .card[data-id="'+id+'"]')
+  const target=targetOf(played.id),dest=target?.getBoundingClientRect()
+  const ids=[...new Set([...plan.ids,...gained.map(c=>c.id)])].filter(id=>id!==played.id)
+  const companions=ids.map(id=>{
+   const target=targetOf(id),hold=plan.ids.includes(id)
+   const from=plan.returned&&hold?target?.getBoundingClientRect():old.get(id)||(!cards[id].m?deck:null)
+   return {src:art(cards[id]),from,target,hold,flip:!old.has(id)&&!hold}
+  }).filter(c=>c.from&&c.target)
+  const boxes=companions.filter(c=>c.hold).map(c=>c.from)
+  const contact=drawContact(plan,boxes,dest,field)
+  let cutin=null
+  flights.draw({src:art(cards[played.id]),from:deck,target,to:dest,contact,kind:plan.kind,companions,onImpact:kind=>{
+   if(s!==current||!impactBusy)return
+   sounds.impactSound(kind)
+   if(notice){specialBusy=true;if(!impactReplacesEvent(kind,notice.key))eventSound(notice.key);cutin=specialEffect.show(notice)}
+  }}).catch(()=>{}).finally(async()=>{
+   if(cutin)await cutin
+   if(s!==current||!impactBusy)return
+   impactBusy=false;specialBusy=false;decisionBusy=false
+   if(notice&&!cutin){presentSpecial(notice,entry);return}
+   if(s.phase==='draw')drawDelay=240
+   render();if(entry)finishRound(entry)
+  })
  }
  function reactAfter(actor,phase,action,events,gained){
   const seat=three?(s.phase==='end'&&aiIds[s.winner]?s.winner:aiIds[actor]?actor:aiIds[shownSeat]?shownSeat:aiIds.findIndex(id=>id)):1
@@ -274,7 +300,8 @@ async function game(){
   const i=contract.actor(s),phase=s.phase,old=positions(),previous=new Set(s.won[i].map(c=>c.id)),oldEvents=s.events.slice(),handPlayed=s.played
   const deck=$('deck').getBoundingClientRect(),backs=$(three&&i===2?'backs2':'backs').getBoundingClientRect()
   const field=$('field').getBoundingClientRect()
-  const played=phase==='play'?x:phase==='draw'?s.d.at(-1):phase==='pick'?s.pending.c:null
+  const beforeField=phase==='draw'?s.field.slice():[]
+  const played=phase==='play'?x:phase==='draw'?(s.d.findLast(c=>c.m)||s.d.at(-1)):phase==='pick'?s.pending.c:null
   if(phase==='play'&&!x)return
   coreAct(s,x)
   const entry=settle()
@@ -296,7 +323,12 @@ async function game(){
    })
    return
   }
-  const notice=noticeFor(events,i,phase);presentSpecial(notice,entry)
+  const notice=noticeFor(events,i,phase)
+  if(phase==='draw'&&played?.m){
+   const plan=drawImpactPlan(played,beforeField,s.field,s.pending,events)
+   if(plan){presentDraw(played,plan,old,deck,field,gained,notice,entry);return}
+  }
+  presentSpecial(notice,entry)
   if(played){
    if(!notice)sound(!!gained.length)
    const to=document.querySelector('.table .card[data-id="'+played.id+'"]')

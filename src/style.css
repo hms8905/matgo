@@ -543,3 +543,8 @@ aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a
  .special-panel:has(.special-reveal)>.special-reveal{grid-column:2;grid-row:1/4}
  .special-panel:has(.special-reveal)>.special-extras{grid-column:1/-1}
 }
+
+/* V39: localized impact at the drawn card's actual landing point. */
+.card-impact-ring{position:absolute;pointer-events:none;z-index:2;border:2px solid #ffe9a9;border-radius:50%;box-shadow:0 0 9px #ffd88f99,inset 0 0 6px #fff1c86b;will-change:transform,opacity;transform-origin:center}
+.card-impact-ring.dud{border-color:#f4b69e;box-shadow:0 0 7px #c97b6688,inset 0 0 5px #f3b48755}
+@media(prefers-reduced-motion:reduce){.card-impact-ring{display:none}}

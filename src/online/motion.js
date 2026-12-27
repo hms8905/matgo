@@ -66,8 +66,10 @@ export function onlineMotion({art,cards,element,sounds,names}){
    return
   }
   if(!previous||previous.round!==next.round||next.rev!==previous.rev+1||!frames?.length){render(next,false);return}
+  let beforeBoard=previous
   for(const [index,f] of frames.entries()){
    if(token!==generation)return
+   const prior=beforeBoard;beforeBoard=f.board
    if(f.kind==='go'||f.kind==='stop'){
     // Older hosts used kind='go' for either choice. A real GO increases the count.
     const type=f.kind==='stop'||f.board.go[f.seat]===previous.go[f.seat]?'stop':'go'
@@ -77,22 +79,47 @@ export function onlineMotion({art,cards,element,sounds,names}){
    }
    const fixed=index===frames.length-1?next.fixedSpecial:null
    const notice=specialNotice({events:f.events,kind:f.kind,actor:fixed?next.winner:f.seat,seat:self,names:labels,reveal:f.kind==='shake'?f.reveal:[],fixed})
+   // The public move list contains the actual normal deck card, even if
+   // one or more jokers were drawn first. No hidden deck/hand is needed.
+   const drew=f.kind==='draw'?f.moves.find(x=>x.from==='deck'&&cards[x.id]?.m):null
+   const plan=drew?drawImpactPlan(cards[drew.id],prior.field,f.board.field,f.board.pending,f.events):null
    if(reduced()){
-    if(notice){render({...next,...f.board,phase:'motion',actions:[],pending:f.board.pending},true);sounds.eventSound?.(notice.key);await specialEffect.show(notice)}
+    if(plan)sounds.impactSound?.(plan.kind)
+    if(notice){render({...next,...f.board,phase:'motion',actions:[],pending:f.board.pending},true);if(!impactReplacesEvent(plan?.kind,notice.key))sounds.eventSound?.(notice.key);await specialEffect.show(notice)}
     continue
    }
-   const before=collect(),size=handSize()
+   const before=collect(),size=handSize(),deck=area('deck'),oldField=area('field')
    const n=next.handCounts.length,fallback=new Map(['deck','field',...Array.from({length:n},(_,k)=>['hand'+k,'pile'+k]).flat()].map(z=>[z,anchor(z,next.seat,size,n)]))
    render({...next,...f.board,phase:'motion',actions:[],pending:f.board.pending},true)
    const d=duration(f),via=anchor('field',next.seat,size)
    if(!d&&!notice)continue
+   if(plan){
+    const targetOf=id=>document.querySelector('#match [data-motion-id="'+Number(id)+'"]')
+    const target=targetOf(drew.id),dest=rect(target)||anchor(drew.to,next.seat,size,n)
+    const moves=new Map(f.moves.filter(x=>x.id!==drew.id).map(x=>[x.id,x]))
+    for(const id of plan.ids)if(!moves.has(id))moves.set(id,{id,from:'field',to:'field'})
+    const companions=[...moves.values()].filter(x=>cards[x.id]).map(x=>{
+     const target=targetOf(x.id),hold=plan.ids.includes(x.id)
+     return {src:art(cards[x.id]),from:plan.returned&&hold?(rect(target)||before.get(x.id)):before.get(x.id)||(x.from==='deck'?deck:fallback.get(x.from)),target,to:anchor(x.to,next.seat,size,n),hold,flip:x.from==='deck'||!before.has(x.id)&&x.from.startsWith('hand')}
+    })
+    const contact=drawContact(plan,companions.filter(c=>c.hold).map(c=>c.from),dest,oldField)
+    let cutin=Promise.resolve()
+    await flights.draw({src:art(cards[drew.id]),from:deck||fallback.get('deck'),target,to:dest,contact,kind:plan.kind,companions,onImpact:kind=>{
+     if(token!==generation)return
+     sounds.impactSound?.(kind)
+     if(notice){if(!impactReplacesEvent(kind,notice.key))sounds.eventSound?.(notice.key);cutin=specialEffect.show(notice)}
+    }})
+    if(token!==generation)return
+    await cutin
+    continue
+   }
    if(notice)sounds.eventSound?.(notice.key);else if(f.moves.length)sounds.sound(f.moves.some(x=>x.to.startsWith('pile')))
-   const flights=f.moves.map(x=>{
+   const moveFlights=f.moves.map(x=>{
     const target=document.querySelector('#match [data-motion-id="'+Number(x.id)+'"]')
     const centerVia=x.to.startsWith('pile')&&(x.from==='deck'||x.from.startsWith('hand'))?via:null
     return flight(x,before.get(x.id),target,fallback.get(x.from),anchor(x.to,next.seat,size,n),centerVia,d||380,token)
    })
-   await Promise.allSettled([...flights,specialEffect.show(notice)])
+   await Promise.allSettled([...moveFlights,specialEffect.show(notice)])
    if(token!==generation)return
   }
   if(token===generation)render(next,false)

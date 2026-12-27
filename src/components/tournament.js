@@ -77,7 +77,7 @@ function createTournamentUI(tour,catalog,{onPlay,onCreate,onAbandon,onClose,onOp
    const l=el('label','tour-level','난이도 ');l.htmlFor=select.id;l.append(select)
    foot.append(l,button(champion?'새 토너먼트':'대진표 추첨',()=>createNew(Number(select.value)),'tour-primary'))
   }
-  const link=el('a','tour-exit','일반 맞고로 돌아가기');link.href='?v=38';foot.append(link)
+  const link=el('a','tour-exit','일반 맞고로 돌아가기');link.href='?v=39';foot.append(link)
  }
  function createNew(level){onCreate(level);playing=false;mandatory=true;render()}
  function open({required=false,inPlay=false}={}){

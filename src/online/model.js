@@ -142,6 +142,11 @@ function onlineModel(e){
  }
  function settle(m){
   const s=m.s
+  // The host retains up to eight public summaries per current identity.
+  // These aggregates are not included in guest snapshots.
+  const ids=s.seats||Array.from({length:seatsOf(m)},(_,i)=>i)
+  m.aiMemory??={}
+  if(!s.publicHistory)e.setPublicHistory(s,m.aiMemory,ids)
   if(people(m)>2){settleMulti(m)}else{
    for(const b of (s.bonuses||[]).slice(m.bonusCount)){
     if(m.balance.includes(0))break
@@ -154,6 +159,7 @@ function onlineModel(e){
     m.count[winner]++;m.settled=true;m.carry=policy.carry(s)
    }
   }
+  if(s.phase==='end'&&m.settled)e.rememberPublicRound(s,m.aiMemory,ids)
   // AI players are always ready for the next round.
   if(s.phase==='end'&&m.players)m.players.forEach((p,i)=>{if(p.ai)m.ready[i]=true})
  }
@@ -244,6 +250,7 @@ function onlineModel(e){
   }
   for(const p of replacements){
    m.players[p.id]={name:p.name.slice(0,20),ai:false}
+   if(m.aiMemory)delete m.aiMemory[p.id]
    m.records[p.id]=[0,0,0,0]
    m.historyStart??=Array(people(m)).fill(0)
    m.historyStart[p.id]=(m.entrySerial||0)+1
@@ -261,7 +268,7 @@ function onlineModel(e){
    if(people(m)>2){
     // A player leaving a 고스톱 table hands the seat to the AI; the table plays on.
     const p=m.players?.[id];if(!p||p.ai)return false
-    m.lastExit={player:id,name:p.name,rev:m.rev+1,reason:a.reason==='disconnect'?'disconnect':'leave'};m.motion=null;p.ai=true;p.left=true;p.name=p.name.slice(0,15)+' (AI)';m.aiAt=now+AI_DELAY
+    m.lastExit={player:id,name:p.name,rev:m.rev+1,reason:a.reason==='disconnect'?'disconnect':'leave'};m.motion=null;p.ai=true;p.left=true;p.name=p.name.slice(0,15)+' (AI)';if(m.aiMemory)delete m.aiMemory[id];if(m.s?.publicHistory){const k=seatOf(m,id);if(k>=0)m.s.publicHistory[k]=[]}m.aiAt=now+AI_DELAY
     if(m.s?.phase==='end'&&!m.join){m.ready[id]=true;if(m.ready.every(Boolean)&&!m.deferNext)nextRound(m,now)}
     m.rev++;return true
    }

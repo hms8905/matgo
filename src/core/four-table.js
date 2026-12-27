@@ -15,7 +15,7 @@ function fourTable(e,random=Math.random){
   const value=hand.reduce((n,c)=>n+({광:3,새:1.4,열끗:1,홍단:1,청단:1,초단:1,쌍피:1.3,조커:2}[c.k]||0),0)
   const style=e.strategyFor?.(strategy),bias=style?.join??0
   const sets=hand.filter(c=>['새','홍단','청단','초단'].includes(c.k)).length
-  const prefer=strategy==='ren'?sets*.4:strategy==='mira'?hand.filter(c=>c.m&&hand.filter(x=>x.m===c.m).length>=3).length*.45:0
+  const prefer=strategy==='ren'?sets*.4:strategy==='mira'?hand.filter(c=>c.m&&hand.filter(x=>x.m===c.m).length>=3).length*.45:strategy==='luna'?hand.filter(c=>c.k==='광').length*.95:strategy==='sia'?hand.filter(c=>c.m&&hand.filter(x=>x.m===c.m).length>=2).length*.2:0
   return quad(hand)||value+prefer>=(level===0?3.5:level===2?4.8:4.2)+bias||random()<.22
  }
  function settle(pre,sitter,forced,opt={}){

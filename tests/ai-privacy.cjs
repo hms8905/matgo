@@ -5,7 +5,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const source=fs.readFileSync(__dirname+'/../src/engine.js','utf8')
 const oldSource=process.argv[2]?fs.readFileSync(process.argv[2],'utf8'):null
 const fourTable=require('../src/core/four-table.js')
-const styles=[null,'yuna','kai','mira','seorin','ren']
+const legacy=[null,'yuna','kai','mira','seorin','ren'],styles=[...legacy,'leon','luna','sia','jet','arin']
 function rng(seed){let a=seed>>>0;return ()=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return a/4294967296}}
 function make(n,seed,code=source){const math=Object.create(Math);math.random=rng(seed);return vm.runInNewContext(code+'\nengine('+n+')',{Math:math})}
 const key=x=>x?.type?JSON.stringify(x):x&&typeof x==='object'?'card:'+x.id:String(x)
@@ -72,7 +72,7 @@ for(const n of [2,3,4]){
      const expected=key(decide(e,s,lv,id,seed))
      assert.equal(key(decide(e,blind(s),lv,id,seed)),expected)
      assert.equal(key(decide(e,altered(s),lv,id,seed)),expected)
-     if(old)assert.equal(key(decide(old,s,lv,id,seed)),expected,'V33 behavior changed')
+     if(old&&legacy.includes(id))assert.equal(key(decide(old,s,lv,id,seed)),expected,'V33 behavior changed')
      checks++;phases[s.phase]++
     }
    }

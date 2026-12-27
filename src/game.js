@@ -2,9 +2,9 @@ async function game(){
  const $=id=>document.getElementById(id)
  const mode=new URLSearchParams(location.search).get('mode'),four=mode==='four',three=four||mode==='gostop',playerCount=three?3:2
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
- $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=34.1':'?mode=gostop&v=34.1';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=34.1':'?mode=four&v=34.1'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V34.1 · 4인':'달빛고스톱 V34.1'}
- $('online-link').href='online.html?v=34.1'+(four?'&mode=four':three?'&mode=gostop':'')
+ $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=35':'?mode=gostop&v=35';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=35':'?mode=four&v=35'
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V35 · 4인':'달빛고스톱 V35'}
+ $('online-link').href='online.html?v=35'+(four?'&mode=four':three?'&mode=gostop':'')
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)
  const {deal,act,ai,aiGo,aiGukjin,score,cards,defaults,options,special,specialForCard,remaining}=e
@@ -76,6 +76,8 @@ async function game(){
  const opponentLedgers=new Map()
  function getLedger(id){if(!opponentLedgers.has(id))opponentLedgers.set(id,createLedger(storage,characterCatalog[id].short,id));return opponentLedgers.get(id)}
  let ledger=four?createGostopLedger(storage,allNames,{key:'moonlit-four-ledger-v19'}):three?createGostopLedger(storage,allNames,{key:'moonlit-gostop-ledger-v24',legacy:{key:'moonlit-gostop-ledger-v18',size:3}}):getLedger(characterId)
+ // In-memory recent public round observations only; identities survive seat rotations.
+ const publicMemory=Object.create(null),memoryIds=()=>three?seats:['human',characterId]
  const balances=()=>three?seats.map(i=>ledger.data.balance[i]):[ledger.data.mine,200-ledger.data.mine]
  const tally=()=>{const [w,l,d]=ledger.data.count;return w+'승 '+l+'패 '+d+'무'+(four?' · 관전 '+(ledger.data.spectated||0):'')}
  const showPointReport=pointReport()
@@ -261,9 +263,9 @@ async function game(){
  }
  function settle(){
   ledger.sync(s)
-  if(three)return s.phase==='end'?ledger.record(s):undefined
+  if(three){if(s.phase==='end'){e.rememberPublicRound(s,publicMemory,memoryIds());return ledger.record(s)}return}
   if(ledger.over()&&s.bonuses?.length){s.phase='end';s.winner=three?balances().indexOf(Math.max(...balances())):ledger.data.mine?0:1;s.result='특수 보상으로 포인트 소진';delete s.settlement}
-  return s.phase==='end'?ledger.record(s):undefined
+  if(s.phase==='end'){e.rememberPublicRound(s,publicMemory,memoryIds());return ledger.record(s)}
  }
  function skipSpectator(){
   if(!spectator()||starting||dealing||s.phase==='end')return
@@ -322,6 +324,7 @@ async function game(){
   }else if(three){applySeats(ring);s=deal(rules,seats.indexOf(starter),ledger.data.carry);s.seats=seats.slice()}
   else s=deal(rules,starter,ledger.data.carry);
 
+  e.setPublicHistory(s,publicMemory,memoryIds())
   const row=settle()
   if(s.phase==='end')express(s.winner!=null&&aiIds[s.winner]?'win':s.winner===0?'lose':'draw',s.winner??1)
   else if(s.phase==='total')express(s.totalOwner>0?'ownTotal':'otherTotal',s.totalOwner>0?s.totalOwner:1)
@@ -367,7 +370,7 @@ async function game(){
   const levelNames=['하수','중수','고수']
   for(const id of allIds.slice(1)){
    const c=characterCatalog[id],card=document.createElement('div');card.className='opponent-choice ai-setup';card.dataset.ai=id
-   const img=document.createElement('img');img.src=c.art.neutral;img.alt=''
+   const img=document.createElement('img');img.src=c.art.neutral;img.loading='lazy';img.alt=''
    const details=document.createElement('span'),name=document.createElement('strong'),select=document.createElement('select'),level=document.createElement('select')
    name.textContent=c.name;select.id='profile-'+id;select.setAttribute('aria-label',c.name+' 성격');for(const key of c.profiles)select.add(new Option(characterProfiles[key].label,key))
    level.id='level-'+id;level.setAttribute('aria-label',c.name+' 실력');levelNames.forEach((t,i)=>level.add(new Option('실력 · '+t,String(i))))
@@ -380,7 +383,7 @@ async function game(){
  }else for(const [id,c] of Object.entries(characterCatalog)){
   const label=document.createElement('label');label.className='opponent-choice'
   const radio=document.createElement('input');radio.type='radio';radio.name='opponent';radio.value=id
-  const img=document.createElement('img');img.src=c.art.neutral;img.alt=''
+  const img=document.createElement('img');img.src=c.art.neutral;img.loading='lazy';img.alt=''
   const details=document.createElement('span');const name=document.createElement('strong');name.textContent=c.name
   const type=document.createElement('small');type.textContent=c.strategyLabel+' · '+c.strategyNote
   details.append(name,type);label.append(radio,img,details);choices.append(label)

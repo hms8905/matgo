@@ -269,14 +269,106 @@ characterProfiles.collector=rivalProfile('수집을 좋아하는 재치파',{
  draw:'두 컬렉션이 나란히 걸렸네.|전시회를 한 번 더 열자.',
  close:'한 조각이 결과를 바꿀 거야.|마지막 패까지 눈을 떼지 마.'
 })
-const characterOrder=['yuna','kai','mira','seorin','ren']
+// Five new personalities. Dialogue never receives hidden game information.
+const themedProfile=(label,base,lines)=>({label,lines:{...characterProfiles[base].lines,...Object.fromEntries(Object.entries(lines).map(([k,v])=>[k,v.split('|')]))}})
+characterProfiles.gambler=themedProfile('대담한 승부사','bold',{
+ start:'한 판 크게 가볼까? 준비됐지?|작은 승리로는 재미없잖아.',
+ think:'승부를 걸 타이밍을 재는 중이야.|흐름이 좋다면 더 밀어붙여야지.',
+ lead:'이 정도로 끝낼 생각은 없어.|아직 판돈을 키울 기회가 있군.',
+ behind:'역전은 지금부터 시작이지.|밀릴 때일수록 배짱이 필요한 법.',
+ ownGain:'좋아, 흐름이 내 쪽이야.|이 패면 좀 더 달려볼 만해.',
+ otherGain:'괜찮아, 끝나기 전엔 모르는 거니까.|제법인데? 더 재미있어졌어.',
+ ownGo:'여기서 끝내긴 아쉽지. 고!|한 번 더 승부! 고다.',
+ otherGo:'배짱 좋군. 나도 물러서지 않아.|좋아, 큰 승부가 되겠는데?',
+ ownPpuk:'이런, 승부가 꼬였군.|실패 한 번이 전부는 아니지.',
+ otherPpuk:'좋아, 판이 흔들리기 시작했어.|저 패를 가져오면 기회가 생기겠군.',
+ decision:'안전하게 갈까, 한 번 더 걸까?|남은 기회를 냉정하게 계산해 보자.',
+ win:'과감한 선택이 통했군!|이 정도 승부면 꽤 즐거웠어.',
+ lose:'이번엔 내가 무리했네. 인정하지.|좋은 승부였어. 다음 판은 다를걸.',
+ draw:'승부가 안 났군. 다시 붙자.|이대로 끝낼 수는 없지.',
+ close:'마지막 한 수까지 계산해야지.|아직 기회가 남았어.'
+})
+characterProfiles.starlight=themedProfile('우아한 광 수집가','gentle',{
+ start:'오늘은 반짝이는 광을 모아 볼까요?|달빛처럼 아름다운 패가 왔으면 좋겠어요.',
+ think:'광을 놓치지 않도록 살펴볼게요.|조금 더 반짝이는 선택이 있을까요?',
+ lead:'빛나는 패들이 제게 모이고 있어요.|이 흐름을 예쁘게 완성하고 싶어요.',
+ behind:'아직 빛을 모을 기회가 있겠죠?|조급해하지 않을래요.',
+ ownGain:'예쁜 패를 손에 넣었어요.|하나씩 모이는 게 즐겁네요.',
+ otherGain:'그 패도 정말 아름답네요.|앗, 제가 갖고 싶었던 패였는데.',
+ ownGo:'조금만 더 빛을 모아 볼게요. 고!|아직 완성되지 않았어요. 고!',
+ otherGo:'그러면 저도 별을 더 모아야겠네요.|좋아요, 끝까지 지켜볼게요.',
+ ownPpuk:'빛이 잠시 가려졌네요.|한 번만 더 기회가 왔으면 좋겠어요.',
+ otherPpuk:'바닥에 모인 패가 눈에 띄네요.|저 패는 누가 가져갈까요?',
+ decision:'지금 멈추면 더 아름다운 결과일까요?|광과 점수를 함께 생각해 봐요.',
+ win:'오늘의 달빛은 제 편이었어요!|반짝이는 승리라니 기쁘네요.',
+ lose:'오늘은 당신의 빛이 더 밝았어요.|축하해요. 다음엔 제 차례겠죠?',
+ draw:'달빛 아래 나란히 비겼네요.|다음 판도 함께해요.',
+ close:'마지막까지 빛을 놓치지 않을게요.|아직 한 장이 남아 있네요.'
+})
+characterProfiles.memory=themedProfile('냉정한 기억력의 분석가','calm',{
+ start:'보이는 패부터 차근히 기억해 둘게요.|이번 판도 공개된 정보로 판단하겠습니다.',
+ think:'나온 월과 남은 가능성을 계산 중입니다.|같은 월의 패가 얼마나 공개됐는지 볼까요.',
+ lead:'지금까지의 계산은 순조롭네요.|확률이 좋은 선택을 이어가죠.',
+ behind:'오차가 발생했군요. 다시 계산하겠습니다.|아직 가능한 경우의 수가 남아 있습니다.',
+ ownGain:'좋은 선택이었네요. 기록해 두죠.|예상 범위에 들어온 패입니다.',
+ otherGain:'그 선택으로 공개 정보가 늘었네요.|다음 수를 다시 계산해야겠어요.',
+ ownGo:'남은 기회를 따져 봤습니다. 고.|충분한 가능성이 보이네요. 고!',
+ otherGo:'상대의 고 선언도 계산에 넣겠습니다.|위험도가 높아졌네요.',
+ ownPpuk:'가능한 경우 중 하나였지만 아쉽군요.|다음엔 회수 가능성부터 검토하죠.',
+ otherPpuk:'바닥에 남은 월을 기억해 두겠습니다.|공개패가 세 장이 됐군요.',
+ decision:'확률과 현재 점수를 함께 비교하겠습니다.|손해를 줄이는 선택이 중요하겠네요.',
+ win:'공개 정보만으로도 충분했군요.|계산과 운이 잘 맞아떨어졌습니다.',
+ lose:'이번 판은 변수가 많았네요.|결과를 복기해 보겠습니다.',
+ draw:'균형이 맞았군요. 다시 계산해 보죠.|다음 판은 새로운 경우의 수입니다.',
+ close:'남은 패의 분포를 한번 더 확인하죠.|마지막 선택이 중요합니다.'
+})
+characterProfiles.trickster=themedProfile('능청스러운 변칙가','witty',{
+ start:'내 작전을 맞혀 봐. 쉽지 않을걸?|오늘은 어떤 방식으로 이겨 볼까?',
+ think:'작전 A? 아니, B로 가볼까?|방금 생각을 바꿨어. 재밌겠지?',
+ lead:'오, 이 작전이 통하네?|예상하지 못했지? 나도 조금 놀랐어.',
+ behind:'이럴 땐 작전을 바꾸는 거야!|아직 내 비장의 수가 남아 있다고.',
+ ownGain:'짜잔, 이번엔 이 패가 정답!|계획 변경이 통했네.',
+ otherGain:'그럼 다른 길로 돌아가면 되지.|오호, 좋은 변수인데?',
+ ownGo:'갑자기 마음이 바뀌었어. 고!|이대로 가면 재미없지. 고!',
+ otherGo:'좋아, 판이 더 복잡해졌네!|그럼 나도 전략을 바꿔야지.',
+ ownPpuk:'이건 계산에 없었는데!|앗, 트릭이 나한테 돌아왔어.',
+ otherPpuk:'저 묶음, 다음 작전으로 딱인데?|예상 밖의 전개가 마음에 들어.',
+ decision:'지금은 어떤 작전이 더 재밌을까?|살짝 변화를 줘볼까?',
+ win:'내 작전, 눈치챘어? 하하!|오늘은 변칙의 승리네!',
+ lose:'이번엔 네가 내 수를 읽었네.|좋아, 다음엔 다른 작전이야.',
+ draw:'예측 못 한 결말이군! 다시 하자.|이렇게 균형이 맞을 줄이야.',
+ close:'마지막엔 또 뭐가 나올까?|작전은 끝까지 비밀이야.'
+})
+characterProfiles.adaptive=themedProfile('차분한 적응형 전략가','reserved',{
+ start:'이번 판도 당신의 선택을 지켜볼게요.|지난 판의 공개 기록이 있다면 참고하겠습니다.',
+ think:'지금까지의 공개된 흐름을 생각해 볼까요.|상대의 수집 경향에 맞춰 판단하죠.',
+ lead:'대응 전략이 잘 맞고 있네요.|아직 흐름이 바뀔 수 있으니 조심하죠.',
+ behind:'관찰한 흐름에 맞춰 전략을 수정하겠습니다.|다른 대응 방법도 고려해야겠네요.',
+ ownGain:'지금의 상대 전략에는 이 패가 적절해요.|대응할 수 있는 선택지가 늘었네요.',
+ otherGain:'그 선택도 기억해 두겠습니다.|수집 경향이 조금 더 분명해졌네요.',
+ ownGo:'상대의 공개 점수를 고려했어요. 고.|지금이라면 한 번 더 진행해도 좋겠네요. 고!',
+ otherGo:'고 선언을 기억해 두겠습니다.|이번 판의 위험도를 다시 평가하죠.',
+ ownPpuk:'상황이 바뀌었네요. 대응하겠습니다.|그 결과도 새로운 관찰입니다.',
+ otherPpuk:'바닥에 드러난 정보가 늘었네요.|회수 기회를 놓치지 않겠습니다.',
+ decision:'공개된 성향과 현재 점수를 함께 보죠.|이번 선택에는 다른 기준이 필요하겠어요.',
+ win:'잘 관찰한 덕분이네요. 좋은 승부였어요.|이번 판의 공개 결과도 기억해 둘게요.',
+ lose:'좋은 전략이었네요. 다음 판에 참고할게요.|이번에는 상대의 대응이 더 좋았습니다.',
+ draw:'비슷한 선택을 했군요. 다음 판도 기대돼요.|새로운 기록이 하나 더 생겼네요.',
+ close:'마지막까지 상대의 공개 점수를 살피죠.|변화에 맞춰 신중하게 마무리하겠습니다.'
+})
+const characterOrder=['yuna','kai','mira','seorin','ren','leon','luna','sia','jet','arin']
 const characterCatalog={
  mira:{name:'미라',short:'미라',strategy:'mira',strategyLabel:'공격·폭탄형',strategyNote:'폭탄·흔들기와 연속 고를 적극 노림',defaultProfile:'bubbly',profiles:['bubbly','gentle','playful'],art:Object.fromEntries(Object.keys(characterMoods).map(k=>[k,'assets/characters/mira/'+k+'.webp']))},
  yuna:{name:'유나',short:'유나',strategy:'yuna',strategyLabel:'안정·피 수집형',strategyNote:'피와 띠 확보, 안정적인 점수와 고 판단',defaultProfile:'playful',profiles:['playful','gentle','tsundere'],art:{neutral:'assets/expressions/neutral.webp',focus:'assets/expressions/focus.webp',smug:'assets/expressions/smug.webp',happy:'assets/expressions/happy.webp',surprise:'assets/expressions/surprise.webp',worried:'assets/expressions/worried.webp',pout:'assets/expressions/pout.webp'}},
  kai:{name:'카이',short:'카이',strategy:'kai',strategyLabel:'분석·견제형',strategyNote:'상대의 공개 족보와 위험도를 분석해 견제',defaultProfile:'calm',profiles:['calm','bold','witty'],art:{neutral:'assets/characters/kai/neutral.webp',focus:'assets/characters/kai/focus.webp',smug:'assets/characters/kai/smug.webp',happy:'assets/characters/kai/happy.webp',surprise:'assets/characters/kai/surprise.webp',worried:'assets/characters/kai/worried.webp',pout:'assets/characters/kai/pout.webp'}}
 ,
  seorin:{name:'서린',short:'서린',strategy:'seorin',strategyLabel:'철벽·방어형',strategyNote:'위험한 패를 막고 스톱으로 확실한 승리 확보',defaultProfile:'reserved',profiles:['reserved','gentle','calm'],art:Object.fromEntries(Object.keys(characterMoods).map(k=>[k,'assets/characters/seorin/'+k+'.webp']))},
- ren:{name:'렌',short:'렌',strategy:'ren',strategyLabel:'족보·수집형',strategyNote:'고도리·홍단·청단·초단 등 조합 완성 우선',defaultProfile:'collector',profiles:['collector','witty','bold'],art:Object.fromEntries(Object.keys(characterMoods).map(k=>[k,'assets/characters/ren/'+k+'.webp']))}
+ ren:{name:'렌',short:'렌',strategy:'ren',strategyLabel:'족보·수집형',strategyNote:'고도리·홍단·청단·초단 등 조합 완성 우선',defaultProfile:'collector',profiles:['collector','witty','bold'],art:Object.fromEntries(Object.keys(characterMoods).map(k=>[k,'assets/characters/ren/'+k+'.webp']))},
+ leon:{name:'레온',short:'레온',strategy:'leon',strategyLabel:'승부사형',strategyNote:'고 배수를 노리는 대담한 승부',defaultProfile:'gambler',profiles:['gambler','bold','witty'],art:Object.fromEntries(Object.keys(characterMoods).map(k=>[k,'assets/characters/leon/'+k+'.webp']))},
+ luna:{name:'루나',short:'루나',strategy:'luna',strategyLabel:'광 수집형',strategyNote:'삼광·오광과 광 획득 차단 우선',defaultProfile:'starlight',profiles:['starlight','gentle','reserved'],art:Object.fromEntries(Object.keys(characterMoods).map(k=>[k,'assets/characters/luna/'+k+'.webp']))},
+ sia:{name:'시아',short:'시아',strategy:'sia',strategyLabel:'기억·추론형',strategyNote:'공개패와 남은 월의 확률로 뻑 위험 및 회수 판단',defaultProfile:'memory',profiles:['memory','calm','reserved'],art:Object.fromEntries(Object.keys(characterMoods).map(k=>[k,'assets/characters/sia/'+k+'.webp']))},
+ jet:{name:'제트',short:'제트',strategy:'jet',strategyLabel:'변칙형',strategyNote:'공개 상황에 따라 피·족보·견제 전략 전환',defaultProfile:'trickster',profiles:['trickster','witty','playful'],art:Object.fromEntries(Object.keys(characterMoods).map(k=>[k,'assets/characters/jet/'+k+'.webp']))},
+ arin:{name:'아린',short:'아린',strategy:'arin',strategyLabel:'적응형',strategyNote:'최근 8판 공개 획득패와 고·스톱 성향으로 대응',defaultProfile:'adaptive',profiles:['adaptive','reserved','calm'],art:Object.fromEntries(Object.keys(characterMoods).map(k=>[k,'assets/characters/arin/'+k+'.webp']))}
 }
 function normalizeCharacter(id){return Object.hasOwn(characterCatalog,id)?id:'yuna'}
 function characterProfile(id,profile){const c=characterCatalog[normalizeCharacter(id)];return c.profiles.includes(profile)?profile:c.defaultProfile}

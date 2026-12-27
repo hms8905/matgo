@@ -7,7 +7,7 @@ const math=Object.create(Math);math.random=random
 const source=fs.readFileSync(__dirname+'/../src/engine.js','utf8')
 const make=n=>vm.runInNewContext(source+'\nengine('+n+')',{Math:math})
 const key=x=>x?.type?JSON.stringify(x):String(x?.id)
-assert.deepEqual(ids,['yuna','kai','mira','seorin','ren'])
+assert.deepEqual(ids,['yuna','kai','mira','seorin','ren','leon','luna','sia','jet','arin'])
 const e=make(2)
 for(const id of ids){assert(e.strategyFor(id));assert.equal(characterCatalog[id].strategy,id)}
 assert.equal(e.strategyFor('unknown'),null)
@@ -56,7 +56,7 @@ for(let i=0;i<30;i++){
 const ledger=require('../src/core/gostop-ledger.js'),old={balance:[90,120,80,110],count:[2,3,4],rows:[{n:1,line:'old'}],carry:1,leader:2,starter:1}
 for(const key of ['moonlit-four-ledger-v19','moonlit-gostop-ledger-v24']){
  const store=new Map([[key,JSON.stringify(old)]]),storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},names=['나',...ids.map(id=>characterCatalog[id].short)]
- const l=ledger(storage,names,{key});assert.deepEqual(l.data.balance,[90,120,80,110,100,100]);assert.deepEqual(l.data.rows,old.rows);assert.deepEqual(l.data.count,old.count)
+ const l=ledger(storage,names,{key});assert.deepEqual(l.data.balance,[90,120,80,110,...Array(7).fill(100)]);assert.deepEqual(l.data.rows,old.rows);assert.deepEqual(l.data.count,old.count)
  assert.deepEqual(JSON.parse(store.get(key)).balance,l.data.balance)
 }
 const spy={...e3},calls=[]
@@ -71,4 +71,4 @@ for(let j=0;j<12;j++){
  }
  assert.equal(model.snapshot(m,0).players[1].strategy,'seorin');assert.equal(model.snapshot(m,0).players[2].strategy,'ren')
 }
-console.log('Five strategies:',differences,'distinct-choice fixtures,',rounds,'legal games, 30 expanded 4-seat rounds, ledger migration, 12 online games, private info protection passed')
+console.log('Ten strategies:',differences,'distinct-choice fixtures,',rounds,'legal games, 30 expanded 4-seat rounds, ledger migration, 12 online games, private info protection passed')

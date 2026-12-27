@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict')
 const {characterMoods,characterProfiles,reactionMoods,characterCatalog,characterProfile,normalizeCharacter,createCharacter,characterReaction:r}=require('../src/character.js')
-assert.deepEqual(Object.fromEntries(Object.entries(characterCatalog).map(([id,c])=>[id,c.name])),{mira:'미라',yuna:'유나',kai:'카이',seorin:'서린',ren:'렌'})
+assert.deepEqual(Object.fromEntries(Object.entries(characterCatalog).map(([id,c])=>[id,c.name])),{mira:'미라',yuna:'유나',kai:'카이',seorin:'서린',ren:'렌',leon:'레온',luna:'루나',sia:'시아',jet:'제트',arin:'아린'})
 for(const c of Object.values(characterCatalog))assert.equal(c.name,c.short)
 let count=0
 for(const [id,opponent] of Object.entries(characterCatalog))for(const key of opponent.profiles){

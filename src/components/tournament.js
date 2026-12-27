@@ -78,7 +78,7 @@ function createTournamentUI(tour,catalog,{onPlay,onCreate,onAbandon,onClose,onMo
    foot.append(l,button(champion?'새 토너먼트':'대진표 추첨',()=>createNew(Number(select.value)),'tour-primary'))
   }
   const modeButton=button('싱글 모드 선택',onModeSelect,'tour-exit');modeButton.setAttribute('aria-haspopup','dialog');modeButton.setAttribute('aria-controls','single-mode-dialog');foot.append(modeButton)
-  const online=el('a','online-link tour-online','온라인 대전');online.href='online.html?v=46';foot.append(online)
+  const online=el('a','online-link tour-online','온라인 대전');online.href='online.html?v=47';foot.append(online)
  }
  function createNew(level){onCreate(level);playing=false;mandatory=true;render()}
  function open({required=false,inPlay=false}={}){

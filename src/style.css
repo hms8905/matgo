@@ -1,5 +1,5 @@
 :root{color-scheme:dark;--cream:#f9edd8;--gold:#e6c78c;--muted:#bba9a8;--red:#9f3549;--card-size:clamp(42px,4.4vw,66px)}
-*{box-sizing:border-box}html{min-height:100%}body{margin:0;background:radial-gradient(ellipse at 20% 0,#412a3d,#19141e 50%,#0d1015);color:var(--cream);font:15px system-ui,"Malgun Gothic",sans-serif}
+*{box-sizing:border-box}html{min-height:100%}body{--hwatu-back:var(--theme-back,repeating-linear-gradient(45deg,#8a303d 0 3px,#aa4750 3px 6px));--hwatu-back-frame:var(--theme-frame,#f5d6a4);--hwatu-back-side:var(--theme-back-side,#672d34);margin:0;background:radial-gradient(ellipse at 20% 0,#412a3d,#19141e 50%,#0d1015);color:var(--cream);font:15px system-ui,"Malgun Gothic",sans-serif}
 main{max-width:1500px;margin:auto;padding:14px 24px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 15px}h1{font-size:28px;margin:0;letter-spacing:-1.5px}.brand{display:flex;align-items:center;gap:12px}.brand>span{font-size:44px;color:var(--gold);text-shadow:0 0 20px #f4c99070;line-height:1}.brand small{color:var(--muted);font-size:12px;letter-spacing:.04em}nav{display:flex;gap:8px;flex-wrap:wrap}button,summary{cursor:pointer}button{background:#32242f;color:var(--cream);border:1px solid #785c54;border-radius:7px;padding:9px 13px;font:inherit;font-weight:650}button:hover{background:#694252}button:focus-visible{outline:3px solid #fff0a4;outline-offset:3px}button[aria-pressed=true]{border-color:#d5b580;color:#ffdfac}#new{background:#9d3f51;border-color:#d69991}
 article{display:grid;grid-template-columns:minmax(210px,24%) minmax(0,1fr);gap:14px;min-height:690px}
 aside{position:relative;overflow:hidden;min-height:420px;border:1px solid #a17b686c;border-radius:16px;box-shadow:0 16px 35px #08060b80;background:#453244}
@@ -12,7 +12,7 @@ aside>img{width:100%;height:100%;object-fit:cover;object-position:50% 34%;positi
 .seat{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;position:relative}
 .score{display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:14px}
 .score strong{font-size:17px;color:#ffe9bd;white-space:nowrap}.score .stats{font-size:12px;color:#a8d0bd}.score b{font-size:23px;line-height:1;color:#ffe2a5;font-variant-numeric:tabular-nums}.score .go{font-size:12px;color:#ffd4a3;margin-right:7px}
-.backrow{display:flex;justify-content:center;height:34px;gap:2px;overflow:hidden}.backrow i,.deck{background:repeating-linear-gradient(45deg,#8a303d 0 3px,#aa4750 3px 6px);border:2px solid #f5d6a4;border-radius:4px;box-shadow:0 2px 5px #031f19aa;position:relative}.backrow i{width:25px;aspect-ratio:2/3}.backrow i:after,.deck:after{content:"";position:absolute;inset:4px;border:1px solid #f1b98580;border-radius:2px}
+.backrow{display:flex;justify-content:center;height:34px;gap:2px;overflow:hidden}.backrow i,.deck{background:var(--hwatu-back);border:2px solid var(--hwatu-back-frame);border-radius:4px;box-shadow:0 2px 5px #031f19aa;position:relative}.backrow i{width:25px;aspect-ratio:2/3}.backrow i:after,.deck:after{content:"";position:absolute;inset:4px;border:1px solid color-mix(in srgb,var(--hwatu-back-frame) 50%,transparent);border-radius:2px}
 .piles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:7px;background:#102f2ba0;border:1px solid #a3d2ac24;border-radius:10px;min-height:66px}
 .pile{border-right:1px solid #8ac0a527;min-width:0;overflow:hidden;position:relative;padding:2px 4px}.pile:last-child{border:0}.pile>span{display:flex;justify-content:space-between;color:#c7decf;font-size:11px;line-height:1.1;gap:2px;margin-bottom:4px}.pile>span b{color:#ffdd9e}.pile-cards{display:flex;align-items:center;height:40px;overflow:hidden;padding-left:0;isolation:isolate}.pile .card{width:28px;flex:none;margin-right:-14px;box-shadow:1px 1px 4px #142118d0}.pile .card:last-child{margin-right:0}
 .play-area{flex:1;min-height:230px;position:relative;display:grid;grid-template-columns:clamp(84px,9vw,108px) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto auto;gap:3px 8px;padding:6px 0 8px;border-top:1px solid #afd4b52b;border-bottom:1px solid #afd4b52b}
@@ -23,7 +23,7 @@ aside>img{width:100%;height:100%;object-fit:cover;object-position:50% 34%;positi
 /* Stock stays in its own non-interactive grid area. #deck remains the
    physical flip/deal origin; stack thickness never changes that rectangle. */
 .deck-wrap{grid-column:1;grid-row:1;align-self:center;justify-self:center;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:100%;padding:9px 9px 7px;color:#e9dfc5;background:#0d3029e0;border:1px solid #bbd3b64d;border-radius:10px;pointer-events:none;isolation:isolate}
-.deck{flex:none;width:42px;height:63px;margin:0 6px 6px 0;--deck-edge:var(--theme-frame,#edcf9c);--deck-back:#672d34;box-shadow:1px 2px 0 var(--deck-edge),2px 3px 0 var(--deck-back),3px 5px 0 var(--deck-edge),4px 6px 0 var(--deck-back),6px 8px 0 var(--deck-edge),7px 10px 7px #082c24b3}
+.deck{flex:none;width:42px;height:63px;margin:0 6px 6px 0;--deck-edge:var(--hwatu-back-frame);--deck-back:var(--hwatu-back-side);box-shadow:1px 2px 0 var(--deck-edge),2px 3px 0 var(--deck-back),3px 5px 0 var(--deck-edge),4px 6px 0 var(--deck-back),6px 8px 0 var(--deck-edge),7px 10px 7px #082c24b3}
 .deck[data-stack="medium"]{box-shadow:1px 2px 0 var(--deck-edge),2px 3px 0 var(--deck-back),4px 5px 0 var(--deck-edge),5px 7px 6px #082c24b3}
 .deck[data-stack="few"]{box-shadow:1px 2px 0 var(--deck-edge),2px 3px 0 var(--deck-back),3px 4px 5px #082c24b3}
 .deck[data-stack="single"]{box-shadow:0 3px 4px #082c24b3}
@@ -287,7 +287,7 @@ details{margin:13px 4px;color:#bdada9;font-size:13px;line-height:1.6}details p{m
 .card-flight{position:absolute;will-change:transform;transform-origin:top left;display:block;isolation:isolate;pointer-events:none}
 .card-flight img,.card-flight-back{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;border-radius:3px;box-shadow:0 3px 10px #0008}
 .card-flight img{background:transparent;box-shadow:none;filter:drop-shadow(0 3px 6px #0008)}
-.card-flight-back{background:repeating-linear-gradient(135deg,#953a39 0 3px,#5c242a 3px 6px);border:1px solid #f4cfac}
+.card-flight-back{background:var(--hwatu-back);border:1px solid var(--hwatu-back-frame)}
 .motion-target{visibility:hidden!important}
 
 /* A prominent, non-layout-changing declaration layer for both game modes. */
@@ -373,13 +373,13 @@ aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a
 /* Opening deal: real card destinations reserve their layout while in flight. */
 .deal-pending{visibility:hidden!important}
 #four-deal-motion{position:fixed;inset:0;pointer-events:none;z-index:10;overflow:hidden}
-#four-deal-source{width:32px;height:46px;margin:4px auto 8px;background:repeating-linear-gradient(45deg,#8a303d 0 3px,#aa4750 3px 6px);border:2px solid #f5d6a4;border-radius:4px;box-shadow:2px 3px 0 #e5cba3,4px 5px 0 #742c34}
+#four-deal-source{width:32px;height:46px;margin:4px auto 8px;background:var(--hwatu-back);border:2px solid var(--hwatu-back-frame);border-radius:4px;box-shadow:2px 3px 0 var(--hwatu-back-frame),4px 5px 0 var(--hwatu-back-side)}
 #four-deal-seats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #four-deal-seats>div{text-align:center;min-width:0;background:#213e36;border-radius:6px;padding:4px}
 #four-deal-seats strong{font-size:12px}
 #four-deal-seats .row{padding:3px;gap:2px;flex-wrap:nowrap}
 #four-deal-seats .card{width:clamp(9px,2.4vw,21px);border-radius:2px}
-#four-choice .deal-back{background:repeating-linear-gradient(45deg,#8a303d 0 3px,#aa4750 3px 6px);border:1px solid #edcf9c}
+.deal-back{background:var(--hwatu-back);border:1px solid var(--hwatu-back-frame);box-shadow:0 4px 0 var(--hwatu-back-side),0 6px 9px #021b15ae}
 #four-choice #four-field .card{width:clamp(25px,7vw,46px)}
 #four-choice #four-hand .card{width:clamp(28px,8vw,55px)}
 #four-choice #four-field,#four-choice #four-hand{padding:5px;gap:4px}
@@ -475,8 +475,8 @@ aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a
 .lead-picker-time[hidden]{display:none}
 .lead-picker-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:10px 0}
 .lead-pick-card{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:4px;border:1px solid #a7897b;background:#291e2b;color:#f5dfc7;border-radius:8px;cursor:pointer}
-.lead-pick-back{display:block;width:min(100%,62px);aspect-ratio:2/3;border:2px solid #f0d29a;border-radius:4px;box-shadow:0 3px 6px #0007;background:repeating-linear-gradient(45deg,#8a303d 0 3px,#aa4750 3px 6px);position:relative;box-sizing:border-box}
-.lead-pick-back::after{content:"";position:absolute;inset:4px;border:1px solid #f1b98588;border-radius:2px}
+.lead-pick-back{display:block;width:min(100%,62px);aspect-ratio:2/3;border:2px solid var(--hwatu-back-frame);border-radius:4px;box-shadow:0 3px 6px #0007;background:var(--hwatu-back);position:relative;box-sizing:border-box}
+.lead-pick-back::after{content:"";position:absolute;inset:4px;border:1px solid color-mix(in srgb,var(--hwatu-back-frame) 55%,transparent);border-radius:2px}
 .lead-pick-card:not(:disabled):hover,.lead-pick-card:not(:disabled):focus-visible{border-color:#ffe1a0;background:#50363d;outline:2px solid #ffe1a0;outline-offset:1px}
 .lead-pick-card:disabled{cursor:default;opacity:.62}
 .lead-pick-card.own{border-color:#f6d785;background:#4c4329;opacity:1}
@@ -705,7 +705,3 @@ aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a
 @media(max-height:480px){#four-participation-order{margin:3px 0}#four-participation-order li{min-height:42px;padding:3px 2px;gap:1px}#four-participation-order li span{font-size:10px}#four-choice{padding:7px 12px}}
 @media(orientation:landscape) and (max-height:420px){.fx-sale .special-sale-points{font-size:clamp(18px,6dvh,30px);grid-column:1;grid-row:auto}.fx-sale .special-revealed-card{width:auto;max-height:12dvh}.fx-sale .special-panel:has(.special-reveal)>.special-reveal{grid-row:1/5}}
 #four-choice.participation-ready #four-deal-seats,#four-choice.participation-ready #four-deal-source{display:none}
-
-/* V46: the moving face has the same fit and backing as its rendered card. */
-.card-flight.flight-classic img{background:#e60012;object-fit:contain}
-.card-flight.flight-anime img{background:#f9eed1;object-fit:cover}

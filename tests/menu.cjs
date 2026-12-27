@@ -3,11 +3,11 @@ const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8')
 const html=read('index.html'),game=read('src/game.js'),css=read('src/style.css'),tourCss=read('src/tournament.css'),tour=read('src/components/tournament.js')
 const nav=html.match(/<nav\b[^>]*>(.*?)<\/nav>/s)[1]
 assert.deepEqual([...nav.matchAll(/id="([^"]+)"/g)].map(x=>x[1]),['single-mode-open','online-link','sound','new','settings-open','achievements-open','tournament-open'])
-assert.match(nav,/<a id="online-link"[^>]*href="online.html\?v=46"/)
+assert.match(nav,/<a id="online-link"[^>]*href="online.html\?v=47"/)
 assert.match(nav,/id="single-mode-open" aria-haspopup="dialog" aria-controls="single-mode-dialog"/)
 const modes=[...html.matchAll(/data-single-mode="([^"]+)" href="([^"]+)"/g)].map(([,mode,href])=>({mode,href:href.replaceAll('&amp;','&')}))
 assert.deepEqual(modes.map(x=>x.mode),['matgo','gostop','four','tournament'])
-for(const {mode,href} of modes){const p=new URL(href,'https://example.test/index.html').searchParams;assert.equal(p.get('mode')||'matgo',mode);assert.equal(p.get('v'),'46')}
+for(const {mode,href} of modes){const p=new URL(href,'https://example.test/index.html').searchParams;assert.equal(p.get('mode')||'matgo',mode);assert.equal(p.get('v'),'47')}
 const display=html.match(/<fieldset id="display-settings">([\s\S]*?)<\/fieldset>/)[1]
 assert.match(display,/<button type="button" id="guide" aria-pressed="false"/)
 assert.match(display,/<button type="button" id="rules-open" aria-haspopup="dialog" aria-controls="box"/)
@@ -15,7 +15,7 @@ assert.match(css,/#settings\.display-only \.settings-body>:not\(#display-setting
 assert(!tourCss.includes('.tournament-mode #settings-open'))
 assert(!tourCss.includes('.tournament-mode #online-link'))
 assert.match(tour,/button\('싱글 모드 선택',onModeSelect/)
-assert.match(tour,/online\.href='online.html\?v=46'/)
+assert.match(tour,/online\.href='online.html\?v=47'/)
 const block=game.slice(game.indexOf(" const modeDialog="),game.indexOf(" $('sound').onclick="))
 assert(block.includes("modeDialog.addEventListener('close'"))
 for(const {mode:singleMode} of modes){

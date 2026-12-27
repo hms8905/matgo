@@ -14,7 +14,7 @@ const msg=(s)=>{$('notice').textContent=s}
 const show=name=>{syncEmotes(name==='match');if(name!=='match')$('achievements-open').disabled=false;for(const id of ['lobby','waiting','match'])$(id).hidden=id!==name;document.body.classList.toggle('in-match',name==='match');const p=name==='match'?$('online-side'):document.querySelector('.online-shell');if($('notice').parentElement!==p)p.append($('notice'))}
 const storageKey='moonlit-online-session-v27'
 let emoteUI=null
-let api,art,board,picker,skin='classic',classicAvailable=true,pendingSkin=null,roomCode=null,room=null,seat=null,view=null,match=null,busy=false,working=false,connected=false,unsubs=[],clearPresence=null,pendingCommands={},lastPublish=-1,presenceMap={},absentSince={},waitingSince=0,lastRefresh=0,autoPoll=0,actionPending=0,fillRequested=false,observer=null
+let api,art,board,picker,skin='classic',roomCode=null,room=null,seat=null,view=null,match=null,busy=false,working=false,connected=false,unsubs=[],clearPresence=null,pendingCommands={},lastPublish=-1,presenceMap={},absentSince={},waitingSince=0,lastRefresh=0,autoPoll=0,actionPending=0,fillRequested=false,observer=null
 let presenceLoaded=false,peerLostAt=0,remoteClosed=null,closingRemote=false,lastExitRev=-1
 let resultStage=null,resultTimer=null,refreshEndReport=false
 let achievementStorage;try{achievementStorage=window.localStorage}catch{}
@@ -180,25 +180,15 @@ function accept(next){
  if(next.phase!=='end')achievementUI.close()
  if(next.achievement&&roomCode&&room)achievementUI.record({...next.achievement,online:true},'online:'+roomCode+':'+room.created+':'+(next.me??next.seat)+':'+next.achievement.serial)
  view=next;actionPending=0;syncEmotes()
- if(!presented&&!motionBusy&&next.rev!==0&&!next.entry){applyQueuedSkin(null,next);presented=next;render();return}
+ if(!presented&&!motionBusy&&next.rev!==0&&!next.entry){presented=next;render();return}
  presentationQueue.push(next);drainPresentation()
-}
-function applyQueuedSkin(previous,next){
- if(pendingSkin===null||previous&&previous.round===next.round&&!(previous.phase==='end'&&next.phase!=='end'))return
- skin=pendingSkin;pendingSkin=null;updateCardSkinSelect($('card-skin'),skin,classicAvailable)
-}
-function queueSkin(value){
- const selected=normalizeCardSkin(value,classicAvailable)
- if(view||motionBusy)pendingSkin=selected
- else{skin=selected;pendingSkin=null}
- updateCardSkinSelect($('card-skin'),selected,classicAvailable)
 }
 async function drainPresentation(){
  if(motionBusy)return
  const token=presentationGeneration;motionBusy=true
  try{
   while(presentationQueue.length&&token===presentationGeneration){
-   const next=presentationQueue.shift();applyQueuedSkin(presented,next)
+   const next=presentationQueue.shift()
    if(next.phase!=='lead')leadPicker?.close()
    try{if(motion)await motion.run(presented,next,(v,locked)=>{if(token===presentationGeneration)render(v,locked||presentationQueue.length>0)})
     else render(next,true)
@@ -385,7 +375,7 @@ function setSize(n){
 }
 async function leaveLocal(message){
  achievementUI.close();achievementUI.flush();achievementUI.beginRound()
- await detach();resetResult();remoteClosed=null;closingRemote=false;presenceLoaded=false;peerLostAt=0;lastExitRev=-1;picker?.cancel();leadPicker?.close();if($('box').open)$('box').close();if($('four-join').open)$('four-join').close();presentationGeneration++;presentationQueue=[];motion?.cancel();renderRoundResult($('round-result'),null);motionBusy=false;presented=null;roomCode=null;room=null;seat=null;view=null;match=null;pendingCommands={};presenceMap={};lastPublish=-1;actionPending=0;absentSince={};fillRequested=false;autoFillAt=0;queueOpen=null;setSize(2);saveRoom();applyQueuedSkin(null,null);show('lobby');enable();msg(message||'대기실로 돌아왔습니다.')
+ await detach();resetResult();remoteClosed=null;closingRemote=false;presenceLoaded=false;peerLostAt=0;lastExitRev=-1;picker?.cancel();leadPicker?.close();if($('box').open)$('box').close();if($('four-join').open)$('four-join').close();presentationGeneration++;presentationQueue=[];motion?.cancel();renderRoundResult($('round-result'),null);motionBusy=false;presented=null;roomCode=null;room=null;seat=null;view=null;match=null;pendingCommands={};presenceMap={};lastPublish=-1;actionPending=0;absentSince={};fillRequested=false;autoFillAt=0;queueOpen=null;setSize(2);saveRoom();show('lobby');enable();msg(message||'대기실로 돌아왔습니다.')
 }
 async function closeRemote(message,fetchFinal=false){
  if(closingRemote||remoteClosed||!roomCode)return
@@ -650,11 +640,9 @@ function bindBoard(){
 async function init(){
  if(location.protocol==='file:')return
  try{
-  const legacy=await createCardArt(),classicArt=typeof HWATU_CLASSIC==='undefined'?[]:HWATU_CLASSIC
-  classicAvailable=hasClassicCardSet(classicArt);skin=readCardSkin('classic',classicAvailable)
-  updateCardSkinSelect($('card-skin'),skin,classicAvailable);$('gallery-open').disabled=false
-  art=createSkinArt(legacy,classicArt,()=>skin)
-  window.addEventListener('storage',event=>{if(event.key===cardSkinKey&&(event.newValue==='classic'||event.newValue==='anime'))queueSkin(event.newValue)})
+  const legacy=await createCardArt();try{skin=localStorage.getItem('moonlit-card-skin-v13')||'classic'}catch{}
+  $('card-skin').value=skin==='anime'?'anime':'classic';$('gallery-open').disabled=false
+  art=createSkinArt(legacy,HWATU_CLASSIC,()=>skin)
   bindBoard()
   picker=createSpecialPicker({art,describe:c=>c.m?c.m+'월 '+c.k:'조커 '+(view?.rules||rules).jokerPip+'피',getView:()=>presented,getToken:()=>view?.rev,onChoose:send})
   window.addEventListener('resize',()=>board.fitCards())
@@ -671,5 +659,5 @@ $('sound').onclick=()=>sounds.toggle($('sound'))
 $('gallery-open').onclick=()=>{if(board)showCardGallery({cards:e.cards,card:board.card,cardSkin:skin})}
 $('box').addEventListener('close',()=>{if(!$('box').open){$('history').classList.remove('gallery','statement');if(!motionBusy&&view?.phase==='end')render()}})
 $('card-skin').value=skin
-$('card-skin').onchange=()=>{const selected=normalizeCardSkin($('card-skin').value,classicAvailable);queueSkin(selected);try{localStorage.setItem(cardSkinKey,selected)}catch{}}
+$('card-skin').onchange=()=>{skin=$('card-skin').value==='anime'?'anime':'classic';try{localStorage.setItem('moonlit-card-skin-v13',skin)}catch{}}
 init()

@@ -27,10 +27,7 @@ function createDealMotion(layer,{flight=createCardFlight(layer),reduced=()=>matc
   try{
    await Promise.allSettled(cards.map((t,i)=>{
     const delay=i*step,src=t.faceUp?t.element.querySelector('img')?.src:null
-    // Capture artwork and its exact face style from this round's rendered
-    // target, not a cached card or the preference after an animation starts.
-    const skin=src?(t.element.classList.contains?.('classic-card')?'classic':'anime'):null
-    return flight.fly({src,skin,from,target:t.element,delay,duration:delay+310,flip:!!src,backOnly:!src}).finally(()=>{
+    return flight.fly({src,from,target:t.element,delay,duration:delay+310,flip:!!src,backOnly:!src}).finally(()=>{
      if(token===generation){t.element.classList.remove('deal-pending');pending.delete(t.element)}
     })
    }))
@@ -50,4 +47,3 @@ function createDealMotion(layer,{flight=createCardFlight(layer),reduced=()=>matc
  return {play,board,cancel}
 }
 if(typeof module!=='undefined')module.exports={dealSequence,isNewDeal,createDealMotion}
-

@@ -4,19 +4,18 @@ async function game(){
  document.body.classList.toggle('tournament-mode',tournamentMode);
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
  const singleMode=tournamentMode?'tournament':four?'four':three?'gostop':'matgo'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V46 · 4인':'달빛고스톱 V46'}
- $('online-link').href='online.html?v=46'+(four?'&mode=four':three?'&mode=gostop':'')
- if(tournamentMode){$('game-title').textContent='달빛 토너먼트';document.title='달빛 토너먼트 V46';$('tournament-open').hidden=false;$('tournament-progress').hidden=false;document.querySelector('#rules p').textContent='8인 토너먼트 · 대결마다 각 100P 시작. 2승을 먼저 얻거나 상대가 0P가 되면 다음 라운드에 진출합니다. 나가리는 재경기하며 완료한 판까지 저장합니다. 진행 중인 판은 새로고침 시 다시 시작합니다.'}
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V47 · 4인':'달빛고스톱 V47'}
+ $('online-link').href='online.html?v=47'+(four?'&mode=four':three?'&mode=gostop':'')
+ if(tournamentMode){$('game-title').textContent='달빛 토너먼트';document.title='달빛 토너먼트 V47';$('tournament-open').hidden=false;$('tournament-progress').hidden=false;document.querySelector('#rules p').textContent='8인 토너먼트 · 대결마다 각 100P 시작. 2승을 먼저 얻거나 상대가 0P가 되면 다음 라운드에 진출합니다. 나가리는 재경기하며 완료한 판까지 저장합니다. 진행 중인 판은 새로고침 시 다시 시작합니다.'}
 
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)
  const {deal,act,ai,aiGo,aiGukjin,score,cards,defaults,options,special,specialForCard,remaining}=e
+ let cardSkin='classic'
+ try{if(localStorage.getItem('moonlit-card-skin-v13')==='anime')cardSkin='anime'}catch{}
  const legacyArt=await createCardArt()
- const classicArt=typeof HWATU_CLASSIC==='undefined'?[]:HWATU_CLASSIC,classicAvailable=hasClassicCardSet(classicArt)
- let cardSkin=readCardSkin('classic',classicAvailable),pendingCardSkin=null
+ const classicArt=typeof HWATU_CLASSIC==='undefined'?[]:HWATU_CLASSIC
  const art=createSkinArt(legacyArt,classicArt,()=>cardSkin)
- updateCardSkinSelect($('card-skin'),cardSkin,classicAvailable)
- window.addEventListener('storage',event=>{if(event.key===cardSkinKey&&(event.newValue==='classic'||event.newValue==='anime'))pendingCardSkin=normalizeCardSkin(event.newValue,classicAvailable)})
  const portrait=$('art')
  let characterId='yuna'
  if(!three)try{characterId=normalizeCharacter(localStorage.getItem('moonlit-opponent-v17'))}catch{}
@@ -508,7 +507,6 @@ async function game(){
  async function start(newTable=false){
   if(starting||dealing||showingOutcome())return
   if(tournamentMode&&(!tourMatch()||tourMatch().winner||s&&s.phase!=='end'))return
-  if(pendingCardSkin!==null){cardSkin=pendingCardSkin;pendingCardSkin=null;updateCardSkinSelect($('card-skin'),cardSkin,classicAvailable)}
   achievementUI.beginRound()
   const fresh=tournamentMode?ledger.data.count.every(n=>n===0):!s||newTable===true||ledger.over()
   clearTimeout(outcomeTimer);settlementReady=false;renderRoundResult($('round-result'),null);decisionBusy=false;decision.cancel();if(!tournamentMode)ledger.restart()
@@ -641,19 +639,17 @@ async function game(){
  form.onsubmit=e=>{
   e.preventDefault();if(tournamentMode)return
   rules=options(readRuleSettings(form,defaults));if(four){saleOptions={brightPrice:Number($('bright-price').value),sellDouble:$('sell-double').checked};try{localStorage.setItem('moonlit-sale-v19',JSON.stringify(saleOptions))}catch{}}
-  if(three&&!seatsValid())return
-  cardSkin=normalizeCardSkin($('card-skin').value,classicAvailable);pendingCardSkin=null
-  try{localStorage.setItem(cardSkinKey,cardSkin)}catch{}
-  if(three){
+  cardSkin=$('card-skin').value==='anime'?'anime':'classic'
+  if(three){if(!seatsValid())return
    ring=normalizeSeatOrder(draftRing,seatCount,seatPool);try{localStorage.setItem(seatKey,JSON.stringify(ring))}catch{}
    for(const id of allIds.slice(1))aiLevels[id]=Number($('level-'+id).value)
    try{localStorage.setItem(levelKey,JSON.stringify(aiLevels))}catch{}
    $('game-subtitle').textContent=ring.slice(1).map(i=>allNames[i]).join(' · ')+'와 '+(four?'4인':'3인')+' 고스톱'
-   for(const id of allIds.slice(1)){const n=allIds.indexOf(id),profile=characterProfile(id,$('profile-'+id).value);aiCharacters[n]=createCharacter(profile,Math.random,id);try{localStorage.setItem(profileKey(id),profile)}catch{}}try{localStorage.setItem(ruleKey,JSON.stringify(rules))}catch{};settings.close();start(true);return}
+   for(const id of allIds.slice(1)){const n=allIds.indexOf(id),profile=characterProfile(id,$('profile-'+id).value);aiCharacters[n]=createCharacter(profile,Math.random,id);try{localStorage.setItem(profileKey(id),profile)}catch{}}try{localStorage.setItem(ruleKey,JSON.stringify(rules));localStorage.setItem('moonlit-card-skin-v13',cardSkin)}catch{};settings.close();start(true);return}
   const nextId=normalizeCharacter(draftId),nextProfile=characterProfile(nextId,profileSelect.value)
   if(nextId!==characterId){characterId=nextId;loadCharacter();ledger=getLedger(characterId)}
   personality=nextProfile;character=createCharacter(personality,Math.random,characterId)
-  try{localStorage.setItem('moonlit-opponent-v17',characterId);localStorage.setItem('moonlit-rules-v10',JSON.stringify(rules));localStorage.setItem(profileKey(characterId),personality)}catch{}
+  try{localStorage.setItem('moonlit-opponent-v17',characterId);localStorage.setItem('moonlit-rules-v10',JSON.stringify(rules));localStorage.setItem(profileKey(characterId),personality);localStorage.setItem('moonlit-card-skin-v13',cardSkin)}catch{}
   settings.close();start(true)
  }
  settings.addEventListener('close',()=>{if(!dealing)render()})

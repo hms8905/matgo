@@ -37,17 +37,17 @@ function createCardFlight(layer){
   return done
  }
  function cancel(){generation++;for(const a of animations)a.cancel();animations.clear();layer.replaceChildren();document.querySelectorAll('.motion-target').forEach(el=>el.classList.remove('motion-target'));document.querySelectorAll('.impact-pending-stack').forEach(el=>el.classList.remove('impact-pending-stack'))}
- function nodeAt(src,at,{flip=false,backOnly=false,skin=null}={}){
-  const node=document.createElement('div');node.className='card-flight'+(!backOnly&&['classic','anime'].includes(skin)?' flight-'+skin:'')
+ function nodeAt(src,at,{flip=false,backOnly=false}={}){
+  const node=document.createElement('div');node.className='card-flight'
   Object.assign(node.style,{left:at.left+'px',top:at.top+'px',width:at.width+'px',height:at.height+'px'})
   const face=document.createElement('img');face.alt='';if(!backOnly){face.src=src;node.append(face)}
   const back=document.createElement('span');back.className='card-flight-back';if(flip||backOnly)node.append(back)
   layer.append(node);return {node,face,back}
  }
- function fly({src,from,target,to:dest,via,duration=410,delay=0,flip=false,backOnly=false,landing=false,steal=false,skin=null}){
+ function fly({src,from,target,to:dest,via,duration=410,delay=0,flip=false,backOnly=false,landing=false,steal=false}){
   const token=generation,to=rect(target)||dest
   if(reduced()||!valid(from)||!valid(to)||!layer.animate)return Promise.resolve()
-  const {node,face,back}=nodeAt(src,from,{flip,backOnly,skin});if(steal)node.className+=' steal-flight';target?.classList.add('motion-target')
+  const {node,face,back}=nodeAt(src,from,{flip,backOnly});if(steal)node.className+=' steal-flight';target?.classList.add('motion-target')
   const transform=(x,y,sx,sy)=>`translate3d(${x-from.left}px,${y-from.top}px,0) scale(${sx},${sy})`
   const frames=[{transform:'translate3d(0,0,0) scale(1)',offset:0}]
   if(landing){

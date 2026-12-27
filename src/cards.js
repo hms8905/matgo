@@ -166,63 +166,11 @@ async function createCardArt(){
  return art;
 }
 
-// Card skin is one preference shared by single/online. A damaged or missing
-// classic set falls back as a *whole* deck rather than mixing two sets.
-const cardSkinKey='moonlit-card-skin-v13'
-function hasClassicCardSet(classic){
- return Array.isArray(classic)&&classic.length===48&&Array.from({length:48},(_,i)=>typeof classic[i]==='string'&&classic[i].length>0).every(Boolean)
-}
-function normalizeCardSkin(value,classicAvailable=true){return value==='classic'&&classicAvailable?'classic':'anime'}
-function readCardSkin(fallback='classic',classicAvailable=true){
- let value=fallback
- try{const saved=localStorage.getItem(cardSkinKey);if(saved==='classic'||saved==='anime')value=saved}catch{}
- return normalizeCardSkin(value,classicAvailable)
-}
-function updateCardSkinSelect(select,skin,classicAvailable){
- const option=select.querySelector('option[value="classic"]')
- if(option&&!classicAvailable){option.disabled=true;option.textContent='전통 화투 (불러오기 실패)'}
- select.value=skin
-}
-// The supplied classic artwork contains only the 48 month cards. Draw four
-// original bonus cards in a matching flat, red-bordered print style; do not
-// edit or replace any of the supplied 48 faces. IDs distinguish the four jokers.
-function createClassicJokerArt(){
- const cache=new Map()
- const colors=['#b6202c','#245d3e','#244d82','#9b4b23']
- return card=>{
-  if(cache.has(card.id))return cache.get(card.id)
-  const canvas=document.createElement('canvas');canvas.width=232;canvas.height=361
-  const c=canvas.getContext('2d');c.scale(2,2)
-  const color=colors[card.id-48]||colors[0],cx=58,cy=82
-  c.fillStyle='#e60012';c.fillRect(0,0,116,180.5)
-  c.fillStyle='#fff9e9';c.fillRect(5,5,106,170.5)
-  c.strokeStyle='#2b211d';c.lineWidth=1;c.strokeRect(8,8,100,164.5)
-  c.strokeStyle=color;c.lineWidth=.8;c.strokeRect(12,12,92,156.5)
-  // Flat ink seal and stylized petals, in the same red/cream proportions.
-  c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.arc(cx,cy,35,0,Math.PI*2);c.stroke()
-  c.fillStyle=color
-  for(let i=0;i<5;i++){
-   const t=i*Math.PI*2/5-Math.PI/2
-   c.save();c.translate(cx+Math.cos(t)*18,cy+Math.sin(t)*18);c.rotate(t+Math.PI/2)
-   c.beginPath();c.ellipse(0,0,9,15,0,0,Math.PI*2);c.fill();c.restore()
-  }
-  c.fillStyle='#fff9e9';c.beginPath();c.arc(cx,cy,9,0,Math.PI*2);c.fill()
-  c.fillStyle=color;c.beginPath();c.arc(cx,cy,5,0,Math.PI*2);c.fill()
-  c.textAlign='center';c.textBaseline='middle';c.font='bold 17px serif';c.fillText('JOKER',cx,135)
-  c.fillStyle='#302523';c.font='bold 9px sans-serif';c.fillText('BONUS',cx,150)
-  const src=canvas.toDataURL('image/webp',.95);cache.set(card.id,src);return src
- }
-}
 // Traditional artwork is addressed by immutable engine card ID. Converted
 // gukjin retains its artwork; the existing 쌍피 marker indicates its role.
-function createSkinArt(legacy,classic,getSkin,classicJoker=createClassicJokerArt()){
- const available=hasClassicCardSet(classic)
- return card=>{
-  if(normalizeCardSkin(getSkin(),available)==='classic'){
-   if(Number.isInteger(card.id)&&card.id>=0&&card.id<48)return classic[card.id]
-   if(card.m===0&&card.id>=48&&card.id<52)return classicJoker(card)
-  }
-  return legacy(card)
- }
+// Jokers have no equivalents in the supplied 48-card sheet.
+function createSkinArt(legacy,classic,getSkin){
+ return card=>getSkin()==='classic'&&card.id>=0&&card.id<48&&classic[card.id]
+  ?classic[card.id]:legacy(card)
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={createSkinArt,hasClassicCardSet,normalizeCardSkin,readCardSkin,updateCardSkinSelect,createClassicJokerArt}
+if(typeof module!=='undefined'&&module.exports)module.exports={createSkinArt}

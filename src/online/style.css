@@ -45,7 +45,6 @@
 .four-join-label{margin:8px 0 4px;color:#f3d6a0;font-size:13px}
 .four-join-cards{justify-content:flex-start;gap:5px}
 .four-join-cards .card{width:clamp(32px,8vw,56px)}
-.four-join-cards .deal-back{background:repeating-linear-gradient(45deg,#8a303d 0 3px,#aa4750 3px 6px);border:1px solid #edcf9c}
 .four-join-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .four-join-actions p{flex-basis:100%;margin:0}
 .four-join-actions button{min-width:110px}
@@ -64,3 +63,4 @@
 .waiting-players li:has(select){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,108px);gap:6px}
 .waiting-players li:has(select)>span{grid-column:1/-1}
 .waiting-players li select{width:100%;max-width:none;padding:6px;font-size:12px}
+

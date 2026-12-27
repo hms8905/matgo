@@ -1,8 +1,8 @@
 // One presentation contract for single-player and revisioned online frames.
 // Read only new, public engine events and explicitly revealed shake cards.
 const specialThemes={
- bomb:{title:'폭탄!',caption:'같은 달 4장 획득 · 승리 시 ×2',symbol:'✹',ms:1040,rank:90},
- shake:{title:'흔들기!',caption:'같은 달 3장 공개 · 승리 시 ×2',symbol:'×2',ms:1120,rank:85},
+ bomb:{title:'폭탄!',caption:'같은 달 4장 획득 · 승리 시 ×2',symbol:'✹',ms:820,rank:90},
+ shake:{title:'흔들기!',caption:'같은 달 3장 공개 · 승리 시 ×2',symbol:'✦',ms:990,rank:85},
  ppuk:{title:'뻑!',caption:'같은 달 3장이 바닥에 남았습니다',symbol:'!',ms:860,rank:65},
  recover:{title:'뻑 회수!',caption:'겹쳐 있던 패까지 4장 획득',symbol:'↗',ms:920,rank:75},
  self:{title:'자뻑 회수!',caption:'내가 만든 뻑을 되찾았습니다',symbol:'↻',ms:1000,rank:80},
@@ -17,7 +17,7 @@ const specialThemes={
  bombdraw:{title:'폭탄패!',caption:'손패 대신 더미에서 한 장 뒤집기',symbol:'↓',ms:660,rank:30},
  sale:{title:'광팔기!',caption:'광값 정산',symbol:'光',ms:950,rank:88}
 }
-function specialNotice({events=[],kind,actor,seat,names=[],reveal=[],fixed=null}={}){
+function specialNotice({events=[],kind,actor,seat,names=[],reveal=[],selectedId=null,fixed=null}={}){
  const effects=new Map(),bonuses=[],extras=[]
  let stolen=0,hasSteal=false,jokers=0,jokerPip=0
  const add=(key,caption=null,title=null)=>{if(!effects.has(key))effects.set(key,{key,...specialThemes[key],...(caption?{caption}:{}),...(title?{title}:{})})}
@@ -51,9 +51,28 @@ function specialNotice({events=[],kind,actor,seat,names=[],reveal=[],fixed=null}
  for(const item of ordered.slice(1))extras.push(item.key==='joker'&&jokers?'조커 '+jokers+'장 · 피 '+jokerPip+'장 가치':item.title)
  if(hasSteal)extras.push('상대 피 카드 '+(stolen?'+'+stolen+'장':'0장'))
  for(const b of bonuses)extras.push(b.label+' 보상 기준 '+b.points+'P')
+ const revealed=main.key==='shake'?reveal.filter(c=>Number.isInteger(c?.id)&&c.id>=0&&c.id<48&&Number.isInteger(c.m)&&c.m>=1&&c.m<=12).slice(0,3):[]
  return {...main,who:actor===seat?'나':names[actor]||'상대',own:actor===seat,extras,month:events.map(s=>typeof s==='string'?s.match(/^(\d+)월 (?:폭탄|흔들기)/)?.[1]:null).find(Boolean)||null,
   // Shake is the only event permitted to display unplayed cards. Never infer them from private state.
-  cards:main.key==='shake'?reveal.filter(c=>Number.isInteger(c?.id)&&c.id>=0&&c.id<48&&Number.isInteger(c.m)&&c.m>=1&&c.m<=12).slice(0,3):[]}
+  cards:revealed,selectedId:revealed.some(c=>c.id===selectedId)?selectedId:null}
+}
+// Compare only public captured cards at a completed turn boundary. Hand
+// captures are provisional until the deck draw/pick has resolved (ppuk).
+function captureProgressNotice({before=[],after=[],actor,seat,names=[],rules,score}={}){
+ if(typeof score!=='function'||!rules||!Number.isInteger(actor)||actor<0||actor>=names.length||!Array.isArray(before[actor])||!Array.isArray(after[actor]))return null
+ const a=before[actor],b=after[actor],delta=score(b,rules).total-score(a,rules).total
+ const count=(cards,k)=>cards.filter(c=>c.k===k).length
+ const combos=[['새','고도리','godori',5],['홍단','홍단','red',3],['청단','청단','blue',3],['초단','초단','grass',3]]
+  .filter(([k,,rule])=>rules[rule]&&count(a,k)<3&&count(b,k)===3)
+ if(!combos.length&&delta<=0)return null
+ return {key:combos.length?'combo':'progress',title:combos.length?combos[0][1]+'!':'+'+delta+'점',
+  caption:(combos.length&&delta>0?'+'+delta+'점 · ':'')+'현재 '+score(b,rules).total+'점',
+  symbol:combos.length?'✦':'+',ms:combos.length?740:510,who:actor===seat?'나':names[actor]||'상대',own:actor===seat,
+  extras:combos.slice(1).map(([,name,,points])=>name+' +'+points+'점'),cards:[]}
+}
+function stolenCardIds(before=[],after=[],actor){
+ const ids=new Set(before.flatMap((a,k)=>k===actor?[]:a.map(c=>c.id)))
+ return (after[actor]||[]).filter(c=>ids.has(c.id)&&['피','쌍피','조커'].includes(c.k)).map(c=>c.id)
 }
 function brightSaleNotice({forced,sold,price,sitter},seat,names){
  if(!forced||!Array.isArray(names)||!Number.isInteger(sitter)||sitter<0||sitter>=names.length)return null
@@ -74,11 +93,14 @@ function createSpecialEffect(element,{art=()=>'',reduced=()=>typeof matchMedia==
   const headline=make('strong','special-headline',notice.title)
   const caption=make('span','special-caption',notice.caption)
   panel.append(owner,emblem,headline,caption)
-  if(notice.cards?.length){const row=make('div','special-reveal');for(const c of notice.cards){const img=make('img','special-revealed-card');img.src=art(c);img.alt=c.m+'월 '+c.k;row.append(img)}panel.append(row)}
+  if(['bomb','shake'].includes(notice.key)){
+   const multiplier=make('span','special-multiplier','×2');multiplier.setAttribute('aria-hidden','true');panel.append(multiplier)
+  }
+  if(notice.cards?.length){const row=make('div','special-reveal');for(const c of notice.cards){const img=make('img','special-revealed-card');img.src=art(c);img.alt=c.m+'월 '+c.k+(c.id===notice.selectedId?' · 낼 패':'');if(c.id===notice.selectedId)img.className+=' selected-reveal';row.append(img)}panel.append(row)}
   if(notice.extras?.length){const row=make('div','special-extras');for(const label of notice.extras)row.append(make('span','special-chip-result',label));panel.append(row)}
   element.replaceChildren(atmosphere,panel);element.hidden=false
   return new Promise(resolve=>{finish=resolve;timer=setTimeout(cancel,reduced()?Math.min(notice.ms,650):notice.ms)})
  }
  return {show,cancel}
 }
-if(typeof module!=='undefined')module.exports={specialNotice,brightSaleNotice,createSpecialEffect}
+if(typeof module!=='undefined')module.exports={specialNotice,captureProgressNotice,stolenCardIds,brightSaleNotice,createSpecialEffect}

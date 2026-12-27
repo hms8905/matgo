@@ -1,6 +1,6 @@
 // Pure motion planning, timing and cancellation with a minimal Web Animations mock.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
-const {captureFieldLayout,fieldReflowPlan,drawImpactPlan,handImpactPlan,drawContact,impactReplacesEvent}=require('../src/effects/motion.js')
+const {captureFieldLayout,fieldReflowPlan,drawImpactPlan,handImpactPlan,bombImpactPlan,drawContact,impactReplacesEvent}=require('../src/effects/motion.js')
 const c=(id,m=1)=>({id,m}),card=c(1),pair=c(2),other=c(3,2),second=c(4)
 assert.equal(drawImpactPlan(c(9,0),[pair],[],null,[]),null)
 assert.deepEqual(drawImpactPlan(card,[other],[],null,['조커 · 피 2장']),{kind:'miss',ids:[],returned:false,choice:false})
@@ -23,6 +23,11 @@ assert.equal(drawContact({kind:'miss'},[],dest,field),dest);assert.equal(drawCon
 const matched=drawImpactPlan(card,[pair],[],null,[])
 const touch=drawContact(matched,[a],dest,field);assert(touch.left>a.left&&touch.left<a.left+a.width);assert.equal(touch.width,40)
 assert(!impactReplacesEvent('match','sweep'))
+const bombPlan=bombImpactPlan([card,pair,second],[c(5),other],1)
+assert.deepEqual(bombPlan,{kind:'bomb',ids:[5],arrivals:[1,2],primary:4})
+assert.equal(bombImpactPlan([card,pair],[c(5)],1),null)
+assert.equal(bombImpactPlan([card,pair,second],[c(5),c(6)],1),null)
+assert(impactReplacesEvent('bomb','bomb'))
 
 // Real engine draws: plan only follows the actual normal draw, even with joker prefix.
 const engine=vm.runInNewContext(fs.readFileSync(__dirname+'/../src/engine.js','utf8')+'\nengine')
@@ -175,6 +180,38 @@ async function tick(){for(let i=0;i<12;i++)await Promise.resolve()}
  // Cancel while the return flights are in progress, before the thud.
  animations=[];const aborted=flights.impact(ppukOpts);flights.cancel();await aborted
  assert.equal(hits.length,1);assert(!stack.classes.has('impact-pending-stack'));assert.equal(layer.children.length,0)
+ // A bomb holds the actual field face and all three committed cards travel
+ // to the same collision. No capture or reflow is allowed before the pulse.
+ animations=[];hits.length=0
+ const bombTargets=Array.from({length:4},(_,i)=>element({...dest,left:dest.left+i*12}))
+ const bombOptions={src:'primary',from:deck,target:bombTargets[0],contact:touch,origin:'hand',kind:'bomb',flip:false,
+  companions:[{src:'first',from:{...deck,left:30},target:bombTargets[1],arrive:true},
+   {src:'second',from:{...deck,left:40},target:bombTargets[2],arrive:true},
+   {src:'field',from:a,target:bombTargets[3],hold:true}],onImpact:k=>hits.push(k)}
+ const bombed=flights.impact(bombOptions)
+ assert.equal(animations.length,3)
+ animations[0].resolve();animations[1].resolve();await tick();assert.deepEqual(hits,[])
+ animations[2].resolve();await tick();assert.deepEqual(hits,['bomb'])
+ assert.equal(animations.length,8)
+ for(const an of animations.slice(3,7)){assert(an.frames.some(f=>f.transform.includes('translateY(8px)')));an.resolve()}
+ animations[7].resolve();await tick()
+ assert.equal(animations.length,12);animations.slice(8).forEach(a=>a.resolve());await bombed
+ assert(bombTargets.every(t=>!t.classes.has('motion-target')));assert.equal(layer.children.length,0)
+ animations=[];const interrupted=flights.impact(bombOptions);flights.cancel();await interrupted
+ assert.deepEqual(hits,['bomb']);assert.equal(layer.children.length,0)
+ // Stolen pi is public but must move only after the four bomb cards have
+ // been collected. It must never be mistaken for a fifth impact card.
+ animations=[];hits.length=0
+ const stolen=element({...dest,left:250}),stealOrder=[]
+ const withSteal=flights.impact({...bombOptions,companions:[...bombOptions.companions,{src:'pi',from:{...dest,top:10},target:stolen,steal:true}],onSteal:()=>stealOrder.push('pi')})
+ animations.slice(0,3).forEach(a=>a.resolve());await tick()
+ assert.deepEqual(hits,['bomb']);assert.equal(animations.length,8);assert.deepEqual(stealOrder,[])
+ animations.slice(3,8).forEach(a=>a.resolve());await tick()
+ assert.equal(animations.length,12);assert.deepEqual(stealOrder,[])
+ animations.slice(8,12).forEach(a=>a.resolve());await tick()
+ assert.deepEqual(stealOrder,['pi']);assert.equal(animations.length,13)
+ animations[12].resolve();await withSteal;assert(!stolen.classes.has('motion-target'));assert.equal(layer.children.length,0)
+ console.log('Bomb: three hand cards converge on the actual field card, full four-card pulse precedes collection, cancellation clears ghosts')
  console.log('Hand and deck contact timing, exact ppuk pile return, unified triple-card pulse, marker, reduced motion and cancellation passed')
 })().catch(e=>{console.error(e);process.exitCode=1})
 
@@ -192,7 +229,7 @@ async function tick(){for(let i=0;i<12;i++)await Promise.resolve()}
  const mocks={
   createCardFlight:()=>({cancel(){},fly:async p=>played.push(p),impact:async p=>{draws.push(p);p.onImpact(p.kind);sequence.push('settled:'+p.kind)}}),
   createDealMotion:()=>({cancel(){}}),createDecisionEffect:()=>({cancel(){}}),createSpecialEffect:()=>({cancel(){},show:async n=>{if(n)sequence.push('notice:'+n.key)}}),
-  captureFieldLayout,fieldReflowPlan,isNewDeal:()=>false,specialNotice:({events=[]})=>events.some(x=>x.startsWith('뻑 ·'))?{key:'ppuk'}:null,drawImpactPlan,handImpactPlan,drawContact,impactReplacesEvent,innerWidth:800,
+  captureFieldLayout,fieldReflowPlan,isNewDeal:()=>false,specialNotice:({events=[]})=>events.some(x=>x.startsWith('뻑 ·'))?{key:'ppuk'}:null,drawImpactPlan,handImpactPlan,bombImpactPlan,drawContact,impactReplacesEvent,innerWidth:800,
   matchMedia:()=>({matches:false}),document:{
    querySelectorAll:()=>[...idNodes].map(([id,node])=>({...node,dataset:{motionId:String(id)}})),
    querySelector:q=>q==='#hand .card'?el(a):idNodes.get(Number(q.match(/"(\d+)"/)?.[1]))||null
@@ -228,20 +265,36 @@ async function tick(){for(let i=0;i<12;i++)await Promise.resolve()}
  assert.equal(draws[1].origin,'deck');assert.equal(draws[1].contact.left,a.left)
  assert(draws[1].companions.every(x=>x.returnToStack&&x.from.top===dest.top))
  assert.deepEqual(sequence,['hit:hand:match','settled:match','hit:deck:ppuk','settled:ppuk','notice:ppuk'])
+ // A real public bomb move list includes only the three committed hand
+ // cards, the struck field card, and any stolen public pi (not a fourth hand).
+ draws.length=0;strike.length=0;sequence.length=0;played.length=0
+ const fourth=c(5);cardMap[5]=fourth
+ const bombPrior={...previous,field:[fourth,other],handCounts:[4,2]}
+ const bombBoard={field:[other],won:[[card,pair,second,fourth],[]],handCounts:[1,2]}
+ const bombFrame={kind:'bomb',seat:0,board:bombBoard,events:['1월 폭탄 · 승리 시 ×2'],reveal:[],moves:[1,2,4].map(id=>({id,from:'hand0',to:'pile0'})).concat({id:5,from:'field',to:'pile0'})}
+ idNodes.clear();idNodes.set(5,el(a));idNodes.set(3,el(b))
+ await online.run(bombPrior,{...bombPrior,...bombBoard,rev:9,motion:{rev:9,frames:[bombFrame]}},v=>{
+  idNodes.clear();for(const x of v.field||[])idNodes.set(x.id,el(a))
+  for(const x of v.won.flat())idNodes.set(x.id,el(dest))
+ })
+ assert.equal(draws.length,1);assert.equal(draws[0].kind,'bomb');assert.equal(draws[0].src,'card-4')
+ assert.equal(draws[0].companions.filter(x=>x.arrive).length,2)
+ assert.equal(draws[0].companions.find(x=>x.hold).src,'card-5')
+ assert.deepEqual(strike,['bomb'])
  console.log('Online hand and deck impacts reference actual public cards, with joker exclusion and ppuk notice after the landed stack')
 })().catch(e=>{console.error(e);process.exitCode=1})
 
 // Web Audio graph mock: no external files, no sound before unlock or while muted,
 // and separate attacks for double hit / bomb.
 {
- const attacks=[]
+ const attacks=[],oscillators=[]
  class Audio{
   constructor(){this.state='running';this.sampleRate=8000;this.currentTime=10;this.destination={}}
   createBuffer(){return {getChannelData:()=>new Float32Array(1000)}}
   createBiquadFilter(){return {frequency:{value:0},Q:{value:0},connect(){}}}
   createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){},value:0},connect(){}}}
   createBufferSource(){return {connect(){},start:t=>attacks.push(t)}}
-  createOscillator(){return {frequency:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},start(){},stop(){}}}
+  createOscillator(){return {frequency:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},start:t=>oscillators.push(t),stop(){}}}
  }
  const sound=vm.runInNewContext(fs.readFileSync(__dirname+'/../src/effects/sound.js','utf8')+'\ncreateGameSound()',{window:{AudioContext:Audio}})
  sound.impactSound('match');assert.equal(attacks.length,0)
@@ -249,6 +302,7 @@ async function tick(){for(let i=0;i<12;i++)await Promise.resolve()}
  sound.specialSound(true);assert.equal(attacks.length,5)
  sound.impactSound('ppuk');assert.equal(attacks.length,7);assert(attacks[6]-attacks[5]<.04)
  sound.impactSound('match','hand');assert.equal(attacks.length,8)
- sound.toggle({setAttribute(){}});sound.impactSound('match');assert.equal(attacks.length,8)
+ const beforeGo=oscillators.length;sound.decisionSound(1);assert.equal(oscillators.length,beforeGo+2);sound.decisionSound(5);assert.equal(oscillators.length,beforeGo+5)
+ sound.toggle({setAttribute(){}});sound.impactSound('match');sound.decisionSound(5);assert.equal(attacks.length,8);assert.equal(oscillators.length,beforeGo+5)
  console.log('Synthetic strike audio, double/triple attack and existing mute/unlock passed')
 }

@@ -13,7 +13,7 @@ function createGameSound(){
  // is scheduled on contact, not when the deck first starts moving.
  function impactSound(kind='match',origin='deck'){
   if(muted||!audio||audio.state!=='running')return
-  const profiles={miss:[.105,1700,260,1],match:[.28,3200,430,1],hand:[.31,3600,360,1],jjok:[.30,3700,570,1],ttadak:[.23,3100,450,2],ppuk:[.36,2350,170,2],recover:[.29,2450,300,2],self:[.29,2700,340,2],last:[.27,2500,290,1],bomb:[.27,1900,155,3]}
+  const profiles={miss:[.105,1700,260,1],match:[.28,3200,430,1],hand:[.31,3600,360,1],jjok:[.30,3700,570,1],ttadak:[.23,3100,450,2],ppuk:[.36,2350,170,2],recover:[.29,2450,300,2],self:[.29,2700,340,2],last:[.27,2500,290,1],bomb:[.32,1850,130,3]}
   const [volume,frequency,body,hits]=profiles[kind==='match'&&origin==='hand'?'hand':kind]||profiles.match,now=audio.currentTime,ppuk=kind==='ppuk'
   const sr=audio.sampleRate,duration=.055,b=audio.createBuffer(1,Math.ceil(sr*duration),sr),v=b.getChannelData(0)
   for(let i=0;i<v.length;i++){
@@ -55,6 +55,7 @@ function createGameSound(){
    jjok:[[0,1050,430,.065,.065,'triangle']],ttadak:[[0,780,360,.06,.08,'triangle'],[.085,1100,500,.09,.08,'triangle']],
    sweep:[[0,200,1000,.24,.07,'triangle']],joker:[[0,760,1040,.15,.065,'sine']],
    total:[[0,240,90,.14,.09,'triangle'],[.09,420,920,.20,.07,'sine']],triple:[[0,150,65,.12,.11,'triangle'],[.08,180,75,.12,.09,'triangle'],[.16,240,100,.16,.09,'triangle']],
+   steal:[[0,640,250,.09,.065,'triangle'],[.055,800,420,.075,.05,'triangle']],combo:[[0,510,1000,.17,.07,'sine'],[.09,900,1540,.18,.065,'triangle']],progress:[[0,680,950,.11,.05,'sine']],stop:[[0,290,90,.18,.13,'triangle']],
    sale:[[0,900,1200,.12,.06,'sine']],last:[[0,480,780,.11,.07,'sine']],gukjin:[[0,460,710,.10,.055,'sine']],bombdraw:[[0,450,210,.09,.06,'triangle']]
   }
   const now=audio.currentTime
@@ -65,10 +66,24 @@ function createGameSound(){
    osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+dur+.01)
   }
  }
+ // Non-musical compressed thud and pitch sweep; higher GO counts carry
+ // greater weight without increasing peak output beyond the card hit.
+ function decisionSound(count=1){
+  if(muted||!audio||audio.state!=='running')return
+  const tier=Math.max(1,Math.min(5,Number(count)||1)),now=audio.currentTime
+  const cues=[[0,190+tier*18,70,.12+tier*.012,.11+tier*.012,'triangle'],[.025,430+tier*60,850+tier*110,.12+tier*.016,.065+tier*.006,'sine']]
+  if(tier>=3)cues.push([.10,165+tier*10,60,.11,.09,'triangle'])
+  for(const [offset,startHz,endHz,dur,amp,type] of cues){
+   const t=now+offset,osc=audio.createOscillator(),gain=audio.createGain()
+   osc.type=type;osc.frequency.setValueAtTime(startHz,t);osc.frequency.exponentialRampToValueAtTime(endHz,t+dur)
+   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(amp,t+.006);gain.gain.exponentialRampToValueAtTime(.0001,t+dur)
+   osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+dur+.01)
+  }
+ }
  function unlockAudio(){
   if(muted)return
   try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{}
  }
  function toggle(button){muted=!muted;button.textContent=muted?'효과음 꺼짐':'효과음 켜짐';button.setAttribute('aria-pressed',String(!muted));if(!muted){unlockAudio();sound()}}
- return {sound,impactSound,specialSound,eventSound,unlockAudio,toggle}
+ return {sound,impactSound,specialSound,eventSound,decisionSound,unlockAudio,toggle}
 }

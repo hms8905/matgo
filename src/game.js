@@ -3,10 +3,10 @@ async function game(){
  const mode=new URLSearchParams(location.search).get('mode'),tournamentMode=mode==='tournament',four=mode==='four',three=four||mode==='gostop',playerCount=three?3:2
  document.body.classList.toggle('tournament-mode',tournamentMode);
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
- $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=41':'?mode=gostop&v=41';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=41':'?mode=four&v=41'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V41 · 4인':'달빛고스톱 V41'}
- $('online-link').href='online.html?v=41'+(four?'&mode=four':three?'&mode=gostop':'')
- if(tournamentMode){$('game-title').textContent='달빛 토너먼트';document.title='달빛 토너먼트 V41';$('mode-switch').textContent='일반 맞고';$('mode-switch').href='?v=41';$('tournament-open').hidden=false;$('tournament-progress').hidden=false;document.querySelector('#rules p').textContent='8인 토너먼트 · 대결마다 각 100P 시작. 2승을 먼저 얻거나 상대가 0P가 되면 다음 라운드에 진출합니다. 나가리는 재경기하며 완료한 판까지 저장합니다. 진행 중인 판은 새로고침 시 다시 시작합니다.'}
+ $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=42':'?mode=gostop&v=42';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=42':'?mode=four&v=42'
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V42 · 4인':'달빛고스톱 V42'}
+ $('online-link').href='online.html?v=42'+(four?'&mode=four':three?'&mode=gostop':'')
+ if(tournamentMode){$('game-title').textContent='달빛 토너먼트';document.title='달빛 토너먼트 V42';$('mode-switch').textContent='일반 맞고';$('mode-switch').href='?v=42';$('tournament-open').hidden=false;$('tournament-progress').hidden=false;document.querySelector('#rules p').textContent='8인 토너먼트 · 대결마다 각 100P 시작. 2승을 먼저 얻거나 상대가 0P가 되면 다음 라운드에 진출합니다. 나가리는 재경기하며 완료한 판까지 저장합니다. 진행 중인 판은 새로고침 시 다시 시작합니다.'}
 
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)
@@ -206,9 +206,9 @@ async function game(){
  function clearEffect(){
   impactBusy=false;specialBusy=false;specialEffect.cancel();drawDelay=620
  }
- function noticeFor(events,actor,kind,reveal=[]){
+ function noticeFor(events,actor,kind,reveal=[],selectedId=null){
   const fixed=s.phase==='end'?s.settlement:null
-  return specialNotice({events,kind,actor:fixed&&['총통','삼뻑'].includes(fixed.label)?s.winner:actor,seat:spectator()?-1:0,names:title,reveal,fixed})
+  return specialNotice({events,kind,actor:fixed&&['총통','삼뻑'].includes(fixed.label)?s.winner:actor,seat:spectator()?-1:0,names:title,reveal,selectedId,fixed})
  }
  // Keep the next action and final result behind the cut-in. Card flights run
  // concurrently; cancelling/spectator skipping cannot resume an obsolete round.
@@ -227,16 +227,28 @@ async function game(){
    render();if(entry)finishRound(entry)
   })()
  }
+ let progressBaseline=null
+ function rememberProgress(actor){
+  if(!progressBaseline||progressBaseline.round!==s||progressBaseline.actor!==actor){
+   progressBaseline={round:s,actor,turn:s.turns?.[actor]||0,won:s.won.map(a=>a.slice())}
+  }
+ }
+ function completedProgress(actor){
+  const base=progressBaseline
+  if(!base||base.round!==s||base.actor!==actor||(!['go','end'].includes(s.phase)&&(s.turns?.[actor]||0)===base.turn))return null
+  progressBaseline=null
+  return captureProgressNotice({before:base.won,after:s.won,actor,seat:spectator()?-1:0,names:title,rules,score})
+ }
  function positions(){
   const p=new Map()
   for(const el of document.querySelectorAll('.table .card[data-id]'))p.set(+el.dataset.id,el.getBoundingClientRect())
   return p
  }
  const flights=createCardFlight($('motion')),dealer=createDealMotion($('motion')),fourDealer=four?createDealMotion($('four-deal-motion')):null
- function fly(id,start,target,via){
+ function fly(id,start,target,via,opts={}){
   if(!start||!target)return
   const center=via?{...via,width:start.width*1.1,height:start.height*1.1}:null
-  flights.fly({src:art(cards[id]),from:start,target,via:center,duration:via?470:365})
+  return flights.fly({src:art(cards[id]),from:start,target,via:center,duration:via?470:365,...opts})
  }
  function handOrigin(i,id,old,field){
   if(old.has(id))return old.get(id)
@@ -244,34 +256,57 @@ async function game(){
   const r=row.width&&row.height?row:field,width=Math.min(44,r.width||44)
   return {left:r.left+r.width/2-width/2,top:r.top,width,height:width*1.5}
  }
- function presentImpact(played,plan,old,{from,deck,field,origin='deck'},gained,notice,entry){
+ function presentImpact(played,plan,old,{from,deck,field,origin='deck',bombSource=null,stolenIds=[]},gained,notice,entry,progress=null){
   const current=s,fieldBefore=captureFieldLayout($('field'),plan);impactBusy=origin;decisionBusy=true;render('impact')
   const targetOf=id=>document.querySelector('.table .card[data-id="'+id+'"]')
   const target=targetOf(played.id),dest=target?.getBoundingClientRect()
   const bonuses=plan.kind==='ppuk'?(s.ppukBonuses?.[played.m]||[]):[]
   const ids=[...new Set([...plan.ids,...gained.map(c=>c.id),...bonuses.map(c=>c.id)])].filter(id=>id!==played.id)
   const companions=ids.map(id=>{
-   const target=targetOf(id),hold=plan.ids.includes(id),returnToStack=plan.kind==='ppuk'&&hold
-   const start=old.get(id)||(returnToStack?target?.getBoundingClientRect():!cards[id].m?deck:null)
-   return {src:art(cards[id]),from:start,target,hold,returnToStack,flip:!old.has(id)&&!hold}
+   const target=targetOf(id),hold=plan.ids.includes(id),arrive=plan.arrivals?.includes(id),returnToStack=plan.kind==='ppuk'&&hold
+   const start=old.get(id)||(arrive?bombSource?.(id):null)||(returnToStack?target?.getBoundingClientRect():!cards[id].m?deck:null)
+   return {src:art(cards[id]),from:start,target,hold,arrive,returnToStack,steal:stolenIds.includes(id),flip:!old.has(id)&&!hold}
   }).filter(c=>c.from&&c.target)
   const boxes=companions.filter(c=>c.hold).map(c=>c.from)
   const contact=drawContact(plan,boxes,dest,field)
   let cutin=null,struck=false
-  flights.impact({src:art(cards[played.id]),from,target,to:dest,contact,origin,flip:origin==='deck'||!old.has(played.id),kind:plan.kind,companions,resting:fieldReflowPlan($('field'),fieldBefore,[played.id,...ids]),onImpact:kind=>{
+  flights.impact({src:art(cards[played.id]),from,target,to:dest,contact,origin,flip:origin==='deck'||!old.has(played.id),kind:plan.kind,companions,resting:fieldReflowPlan($('field'),fieldBefore,[played.id,...ids]),onSteal:()=>{if(s===current&&impactBusy)eventSound('steal')},onImpact:kind=>{
    if(s!==current||!impactBusy)return
    struck=true;sounds.impactSound(kind,origin)
    // Show the ppuk stack and its solid hit BEFORE the large cut-in.
    // Other special events can still play concurrently with the collection.
-   if(notice&&kind!=='ppuk'){specialBusy=true;if(!impactReplacesEvent(kind,notice.key))eventSound(notice.key);cutin=specialEffect.show(notice)}
+   if(notice&&!['ppuk','bomb'].includes(kind)&&!stolenIds.length){specialBusy=true;if(!impactReplacesEvent(kind,notice.key))eventSound(notice.key);cutin=specialEffect.show(notice)}
   }}).catch(()=>{}).finally(async()=>{
    if(cutin)await cutin
    if(s!==current||!impactBusy)return
    impactBusy=false;specialBusy=false;decisionBusy=false
-   if(notice&&!cutin){presentSpecial(notice,entry,struck?plan.kind:null);return}
+   if(notice&&!cutin){presentSpecial([notice,progress],entry,struck?plan.kind:null);return}
+   if(progress){presentSpecial(progress,entry);return}
    if(s.phase==='draw')drawDelay=origin==='hand'?150:240
    render();if(entry)finishRound(entry)
   })
+ }
+ function presentShake(played,old,actor,field,notice,entry){
+  const current=s;impactBusy='hand';specialBusy=true;decisionBusy=true;render('impact')
+  const target=document.querySelector('.table .card[data-id="'+played.id+'"]')
+  const from=handOrigin(actor,played.id,old,field)
+  target?.classList.add('motion-target')
+  ;(async()=>{
+   try{
+    eventSound(notice.key);await specialEffect.show(notice)
+    if(s!==current||!impactBusy)return
+    await flights.fly({src:art(cards[played.id]),from,target,flip:!old.has(played.id),landing:true,duration:225})
+    if(s!==current||!impactBusy)return
+    sound()
+   }finally{
+    if(s===current&&impactBusy){
+     target?.classList.remove('motion-target')
+     impactBusy=false;specialBusy=false;decisionBusy=false
+     if(s.phase==='draw')drawDelay=150
+     render();if(entry)finishRound(entry)
+    }
+   }
+  })()
  }
  function reactAfter(actor,phase,action,events,gained){
   const seat=three?(s.phase==='end'&&aiIds[s.winner]?s.winner:aiIds[actor]?actor:aiIds[shownSeat]?shownSeat:aiIds.findIndex(id=>id)):1
@@ -287,7 +322,8 @@ async function game(){
   clearEffect()
   if(x?.type){
    if(!special(s).some(a=>a.type===x.type&&a.month===x.month))return
-   const i=s.turn,phase=s.phase,old=positions(),group=s.hand[i].filter(c=>c.m===x.month),beforeField=s.field.slice()
+   const i=s.turn,phase=s.phase,old=positions(),group=s.hand[i].filter(c=>c.m===x.month),beforeField=s.field.slice(),beforeWon=s.won.map(a=>a.slice())
+   rememberProgress(i)
    const previous=new Set(s.won[i].map(c=>c.id)),backs=$(three&&i===2?'backs2':'backs').getBoundingClientRect()
    const field=$('field').getBoundingClientRect()
    const fallback={left:backs.width&&backs.height?backs.left+backs.width/2-22:field.left+field.width/2-22,top:backs.height?backs.top:field.top,width:44,height:66}
@@ -295,10 +331,16 @@ async function game(){
    if(s.phase===phase)return
    const entry=settle()
    reactAfter(i,phase,x,s.events,s.won[i].filter(c=>!previous.has(c.id)).length)
-   const notice=noticeFor(s.events,i,x.type,group)
+   const chosen=s.played?.c||s.pending?.c
+   const notice=noticeFor(s.events,i,x.type,group,chosen?.id),stolenIds=stolenCardIds(beforeWon,s.won,i),progress=completedProgress(i)
    if(x.type==='shake'){
     const c=s.played?.c||s.pending?.c,plan=handImpactPlan(c,beforeField,s.field,s.pending,s.events)
     if(plan){presentImpact(c,plan,old,{from:handOrigin(i,c.id,old,field),deck:$('deck').getBoundingClientRect(),field,origin:'hand'},s.won[i].filter(c=>!previous.has(c.id)),notice,entry);return}
+    if(c&&notice){presentShake(c,old,i,field,notice,entry);return}
+   }
+   if(x.type==='bomb'){
+    const plan=bombImpactPlan(group,beforeField,x.month)
+    if(plan){const c=cards[plan.primary];presentImpact(c,plan,old,{from:handOrigin(i,c.id,old,field),deck:$('deck').getBoundingClientRect(),field,origin:'hand',bombSource:id=>handOrigin(i,id,old,field),stolenIds},s.won[i].filter(c=>!previous.has(c.id)),notice,entry,progress);return}
    }
    presentSpecial(notice,entry)
    if(x.type==='bomb'){
@@ -311,7 +353,8 @@ async function game(){
    }else if(!notice)sound()
    return
   }
-  const i=contract.actor(s),phase=s.phase,old=positions(),previous=new Set(s.won[i].map(c=>c.id)),oldEvents=s.events.slice(),handPlayed=s.played
+  const i=contract.actor(s),phase=s.phase,old=positions(),previous=new Set(s.won[i].map(c=>c.id)),oldEvents=s.events.slice(),handPlayed=s.played,beforeWon=s.won.map(a=>a.slice())
+  if(phase==='play')rememberProgress(i)
   const deck=$('deck').getBoundingClientRect(),backs=$(three&&i===2?'backs2':'backs').getBoundingClientRect()
   const field=$('field').getBoundingClientRect()
   const beforeField=['play','draw'].includes(phase)?s.field.slice():[]
@@ -319,7 +362,7 @@ async function game(){
   if(phase==='play'&&!x)return
   coreAct(s,x)
   const entry=settle()
-  const gained=s.won[i].filter(c=>!previous.has(c.id))
+  const gained=s.won[i].filter(c=>!previous.has(c.id)),stolenIds=stolenCardIds(beforeWon,s.won,i),progress=completedProgress(i)
   const events=phase==='play'?s.events:s.events.slice(oldEvents.length)
   const earlier=handPlayed?.count?[handPlayed.c,...handPlayed.take].filter(c=>s.won[i].includes(c)).length:0
   const turnGain=gained.length+((phase==='draw'||phase==='pick')?earlier:0)
@@ -331,7 +374,9 @@ async function game(){
   if(phase==='go'&&(x==='go'||x==='stop')){
    const current=s
    decisionBusy=true;render()
-   decision.show(decisionNotice(x,i,spectator()?-1:0,title,s.go,points(s.won[i]).total)).then(()=>{
+   const declaration=decisionNotice(x,i,spectator()?-1:0,title,s.go,points(s.won[i]).total,rules)
+   if(x==='go')sounds.decisionSound(declaration.count);else eventSound('stop')
+   decision.show(declaration,{badge:decisionBadge(i,0,s.go.length,$)}).then(()=>{
     if(s!==current||!decisionBusy)return
     decisionBusy=false;render();if(entry)finishRound(entry)
    })
@@ -342,20 +387,37 @@ async function game(){
    const origin=phase==='draw'?'deck':'hand'
    const plan=(origin==='deck'?drawImpactPlan:handImpactPlan)(played,beforeField,s.field,s.pending,events)
    if(plan){
-    presentImpact(played,plan,old,{from:origin==='deck'?deck:handOrigin(i,played.id,old,field),deck,field,origin},gained,notice,entry);return
+    presentImpact(played,plan,old,{from:origin==='deck'?deck:handOrigin(i,played.id,old,field),deck,field,origin,stolenIds},gained,notice,entry,progress);return
    }
   }
-  presentSpecial(notice,entry)
-  if(played){
-   if(!notice)sound(!!gained.length)
-   const to=document.querySelector('.table .card[data-id="'+played.id+'"]')
-   const from=old.get(played.id)||(phase==='draw'?deck:i?{left:backs.left+backs.width/2-22,top:backs.top,width:44,height:66}:null)
-   const via=gained.length&&phase!=='pick'?{left:field.left+field.width/2-28,top:field.top+field.height/2-42}:null
-   fly(played.id,from,to,via)
-   for(const c of gained)if(c.id!==played.id)fly(c.id,old.get(c.id),document.querySelector('.table .card[data-id="'+c.id+'"]'))
-   // A real ppuk returns the previously captured pair to the three-card field stack.
-   if(events.some(t=>t.startsWith('뻑 ·')))for(const c of s.field.filter(c=>previous.has(c.id)))fly(c.id,old.get(c.id),document.querySelector('.table .card[data-id="'+c.id+'"]'))
+  const targetOf=id=>document.querySelector('.table .card[data-id="'+id+'"]')
+  const moveFallback=()=>{
+   const jobs=[]
+   if(played){
+    if(!notice)sound(!!gained.length)
+    const from=old.get(played.id)||(phase==='draw'?deck:i?{left:backs.left+backs.width/2-22,top:backs.top,width:44,height:66}:null)
+    const via=gained.length&&phase!=='pick'?{left:field.left+field.width/2-28,top:field.top+field.height/2-42}:null
+    jobs.push(fly(played.id,from,targetOf(played.id),via))
+    for(const c of gained)if(c.id!==played.id&&!stolenIds.includes(c.id))jobs.push(fly(c.id,old.get(c.id),targetOf(c.id)))
+    if(events.some(t=>t.startsWith('뻑 ·')))for(const c of s.field.filter(c=>previous.has(c.id)))jobs.push(fly(c.id,old.get(c.id),targetOf(c.id)))
+   }
+   return Promise.allSettled(jobs)
   }
+  if(progress||stolenIds.length){
+   const current=s;impactBusy=phase==='draw'?'deck':'hand';decisionBusy=true;render('impact')
+   const stolen=stolenIds.map(id=>({id,target:targetOf(id)}))
+   for(const x of stolen)x.target?.classList.add('motion-target')
+   ;(async()=>{
+    await moveFallback()
+    if(s!==current||!impactBusy)return
+    if(stolen.length){eventSound('steal');await Promise.allSettled(stolen.map(({id,target})=>fly(id,old.get(id),target,null,{steal:true,duration:250})))}
+    if(s!==current||!impactBusy)return
+    for(const x of stolen)x.target?.classList.remove('motion-target')
+    impactBusy=false;decisionBusy=false;presentSpecial([notice,progress],entry)
+   })()
+   return
+  }
+  presentSpecial(notice,entry);moveFallback()
  }
  function completedRow(){
   e.rememberPublicRound(s,publicMemory,memoryIds())

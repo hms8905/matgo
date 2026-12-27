@@ -1,5 +1,5 @@
 import {createEmoteUI} from './emote-ui.js?v=39'
-import {onlineMotion} from './motion.js?v=41'
+import {onlineMotion} from './motion.js?v=42'
 import {guestSlots,roomSize,slotsOf,guestCount,full,modeName,seatOf,pileSeat,tableOf,tally,applyGuestBatch,liveJoin,guestAt,pendingAt,reservationCount,queueWanted,autoFillDeadline,pendingPromotions} from './session.js?v=33'
 const $=id=>document.getElementById(id)
 // 2 players: 1:1 맞고. 3 players: 고스톱. 4 players: 고스톱 where three play each round and
@@ -620,7 +620,7 @@ setInterval(async()=>{
 // Board element handlers; re-bound whenever the table is remounted for another size.
 function bindBoard(){
  board=createBoardUI({e,art,getSkin:()=>skin,getRules:()=>view?.rules||rules})
- motion=onlineMotion({art,cards:e.cards,element:$,sounds,names})
+ motion=onlineMotion({art,cards:e.cards,element:$,sounds,names,score:e.score})
  observer?.disconnect();observer=new ResizeObserver(()=>requestAnimationFrame(()=>{board.fitCards();emoteUI?.layout()}));observer.observe($('hand'));observer.observe($('field'))
  for(const id of ['field','hand'])$(id).onclick=ev=>{
   if(!presented||['join','lead'].includes(presented.phase)||presented.spectator||motionBusy||!connected||terminated()||peerLostAt||presented.rev!==view?.rev||Date.now()<actionPending)return

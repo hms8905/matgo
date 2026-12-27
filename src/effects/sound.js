@@ -11,24 +11,25 @@ function createGameSound(){
  }
  // A short plastic-on-plastic attack plus a dry low-mid body. Each hit
  // is scheduled on contact, not when the deck first starts moving.
- function impactSound(kind='match'){
+ function impactSound(kind='match',origin='deck'){
   if(muted||!audio||audio.state!=='running')return
-  const profiles={miss:[.105,1700,260,1],match:[.28,3200,430,1],jjok:[.30,3700,570,1],ttadak:[.23,3100,450,2],ppuk:[.24,1150,125,1],recover:[.29,2450,300,2],self:[.29,2700,340,2],last:[.27,2500,290,1],bomb:[.27,1900,155,3]}
-  const [volume,frequency,body,hits]=profiles[kind]||profiles.match,now=audio.currentTime
+  const profiles={miss:[.105,1700,260,1],match:[.28,3200,430,1],hand:[.31,3600,360,1],jjok:[.30,3700,570,1],ttadak:[.23,3100,450,2],ppuk:[.36,2350,170,2],recover:[.29,2450,300,2],self:[.29,2700,340,2],last:[.27,2500,290,1],bomb:[.27,1900,155,3]}
+  const [volume,frequency,body,hits]=profiles[kind==='match'&&origin==='hand'?'hand':kind]||profiles.match,now=audio.currentTime,ppuk=kind==='ppuk'
   const sr=audio.sampleRate,duration=.055,b=audio.createBuffer(1,Math.ceil(sr*duration),sr),v=b.getChannelData(0)
   for(let i=0;i<v.length;i++){
    const t=i/sr
    v[i]=(Math.random()*2-1)*(Math.exp(-t/.0045)*.75+Math.exp(-t/.015)*.25)
   }
   for(let n=0;n<hits;n++){
-   const start=now+n*(kind==='bomb'?.049:.064),amp=volume*(n===0?1:.75)
+   const start=now+n*(ppuk?.025:kind==='bomb'?.049:.064),amp=volume*(n===0?1:ppuk?.58:.75)
+   const base=ppuk&&n?body*.66:body,decay=ppuk?.073:.041
    const src=audio.createBufferSource(),filter=audio.createBiquadFilter(),g=audio.createGain()
-   filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=.9;src.buffer=b
+   filter.type='bandpass';filter.frequency.value=ppuk&&n?1000:frequency;filter.Q.value=.9;src.buffer=b
    g.gain.setValueAtTime(amp,start);src.connect(filter);filter.connect(g);g.connect(audio.destination);src.start(start)
    const osc=audio.createOscillator(),bodyGain=audio.createGain()
-   osc.type='triangle';osc.frequency.setValueAtTime(body,start);osc.frequency.exponentialRampToValueAtTime(body*.53,start+.033)
-   bodyGain.gain.setValueAtTime(.0001,start);bodyGain.gain.exponentialRampToValueAtTime(amp*.48,start+.0015);bodyGain.gain.exponentialRampToValueAtTime(.0001,start+.041)
-   osc.connect(bodyGain);bodyGain.connect(audio.destination);osc.start(start);osc.stop(start+.044)
+   osc.type='triangle';osc.frequency.setValueAtTime(base,start);osc.frequency.exponentialRampToValueAtTime(base*.53,start+decay*.8)
+   bodyGain.gain.setValueAtTime(.0001,start);bodyGain.gain.exponentialRampToValueAtTime(amp*(ppuk?.64:.48),start+.0015);bodyGain.gain.exponentialRampToValueAtTime(.0001,start+decay)
+   osc.connect(bodyGain);bodyGain.connect(audio.destination);osc.start(start);osc.stop(start+decay+.003)
   }
  }
  function specialSound(bomb){

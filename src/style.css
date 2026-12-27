@@ -548,3 +548,9 @@ aside[data-character=mira] .avatar-dot{background:#a8e5c5;box-shadow:0 0 12px #a
 .card-impact-ring{position:absolute;pointer-events:none;z-index:2;border:2px solid #ffe9a9;border-radius:50%;box-shadow:0 0 9px #ffd88f99,inset 0 0 6px #fff1c86b;will-change:transform,opacity;transform-origin:center}
 .card-impact-ring.dud{border-color:#f4b69e;box-shadow:0 0 7px #c97b6688,inset 0 0 5px #f3b48755}
 @media(prefers-reduced-motion:reduce){.card-impact-ring{display:none}}
+
+/* V40: a weightier ppuk, with the badge revealed after the three cards land. */
+.impact-pending-stack .ppuk-marker{visibility:hidden!important}
+.card-impact-ring.hand-hit{border-width:2px;border-color:#fff1af;box-shadow:0 0 11px #ffe1a399,inset 0 0 5px #fff4cf70}
+.card-impact-ring.solid-hit{border:3px solid #ffb078;box-shadow:0 0 13px #ff794c99,inset 0 0 8px #f6b07f99}
+.card-impact-ring.solid-hit::after{content:'';position:absolute;inset:5px;border:1px solid #ffdab8b0;border-radius:50%}

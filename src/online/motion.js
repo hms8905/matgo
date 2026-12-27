@@ -79,12 +79,15 @@ export function onlineMotion({art,cards,element,sounds,names}){
    }
    const fixed=index===frames.length-1?next.fixedSpecial:null
    const notice=specialNotice({events:f.events,kind:f.kind,actor:fixed?next.winner:f.seat,seat:self,names:labels,reveal:f.kind==='shake'?f.reveal:[],fixed})
-   // The public move list contains the actual normal deck card, even if
-   // one or more jokers were drawn first. No hidden deck/hand is needed.
-   const drew=f.kind==='draw'?f.moves.find(x=>x.from==='deck'&&cards[x.id]?.m):null
-   const plan=drew?drawImpactPlan(cards[drew.id],prior.field,f.board.field,f.board.pending,f.events):null
+   // The public move list contains the played/drawn normal card, even if
+   // a joker was drawn first or a shake commits a hand card. Do not
+   // infer anything about unplayed/hidden hands.
+   const origin=f.kind==='draw'?'deck':'hand'
+   const incoming=f.kind==='draw'?f.moves.find(x=>x.from==='deck'&&cards[x.id]?.m):
+    ['play','shake'].includes(f.kind)?f.moves.find(x=>x.from==='hand'+f.seat&&cards[x.id]?.m):null
+   const plan=incoming?(origin==='deck'?drawImpactPlan:handImpactPlan)(cards[incoming.id],prior.field,f.board.field,f.board.pending,f.events):null
    if(reduced()){
-    if(plan)sounds.impactSound?.(plan.kind)
+    if(plan)sounds.impactSound?.(plan.kind,origin)
     if(notice){render({...next,...f.board,phase:'motion',actions:[],pending:f.board.pending},true);if(!impactReplacesEvent(plan?.kind,notice.key))sounds.eventSound?.(notice.key);await specialEffect.show(notice)}
     continue
    }
@@ -95,21 +98,23 @@ export function onlineMotion({art,cards,element,sounds,names}){
    if(!d&&!notice)continue
    if(plan){
     const targetOf=id=>document.querySelector('#match [data-motion-id="'+Number(id)+'"]')
-    const target=targetOf(drew.id),dest=rect(target)||anchor(drew.to,next.seat,size,n)
-    const moves=new Map(f.moves.filter(x=>x.id!==drew.id).map(x=>[x.id,x]))
+    const target=targetOf(incoming.id),dest=rect(target)||anchor(incoming.to,next.seat,size,n)
+    const moves=new Map(f.moves.filter(x=>x.id!==incoming.id).map(x=>[x.id,x]))
     for(const id of plan.ids)if(!moves.has(id))moves.set(id,{id,from:'field',to:'field'})
     const companions=[...moves.values()].filter(x=>cards[x.id]).map(x=>{
-     const target=targetOf(x.id),hold=plan.ids.includes(x.id)
-     return {src:art(cards[x.id]),from:plan.returned&&hold?(rect(target)||before.get(x.id)):before.get(x.id)||(x.from==='deck'?deck:fallback.get(x.from)),target,to:anchor(x.to,next.seat,size,n),hold,flip:x.from==='deck'||!before.has(x.id)&&x.from.startsWith('hand')}
+     const target=targetOf(x.id),hold=plan.ids.includes(x.id),returnToStack=plan.kind==='ppuk'&&hold
+     return {src:art(cards[x.id]),from:before.get(x.id)||(returnToStack?rect(target):x.from==='deck'?deck:fallback.get(x.from)),target,to:anchor(x.to,next.seat,size,n),hold,returnToStack,flip:x.from==='deck'||!before.has(x.id)&&x.from.startsWith('hand')}
     })
     const contact=drawContact(plan,companions.filter(c=>c.hold).map(c=>c.from),dest,oldField)
     let cutin=Promise.resolve()
-    await flights.draw({src:art(cards[drew.id]),from:deck||fallback.get('deck'),target,to:dest,contact,kind:plan.kind,companions,onImpact:kind=>{
+    const from=origin==='deck'?deck||fallback.get('deck'):before.get(incoming.id)||fallback.get(incoming.from)
+    await flights.impact({src:art(cards[incoming.id]),from,target,to:dest,contact,kind:plan.kind,origin,flip:origin==='deck'||!before.has(incoming.id),companions,onImpact:kind=>{
      if(token!==generation)return
-     sounds.impactSound?.(kind)
-     if(notice){if(!impactReplacesEvent(kind,notice.key))sounds.eventSound?.(notice.key);cutin=specialEffect.show(notice)}
+     sounds.impactSound?.(kind,origin)
+     if(notice&&kind!=='ppuk'){if(!impactReplacesEvent(kind,notice.key))sounds.eventSound?.(notice.key);cutin=specialEffect.show(notice)}
     }})
     if(token!==generation)return
+    if(notice&&plan.kind==='ppuk'){if(!impactReplacesEvent(plan.kind,notice.key))sounds.eventSound?.(notice.key);cutin=specialEffect.show(notice)}
     await cutin
     continue
    }

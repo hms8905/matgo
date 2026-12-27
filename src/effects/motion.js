@@ -9,7 +9,7 @@ function createCardFlight(layer){
   const done=a.finished.catch(()=>{}).finally(()=>animations.delete(a))
   return done
  }
- function cancel(){generation++;for(const a of animations)a.cancel();animations.clear();layer.replaceChildren();document.querySelectorAll('.motion-target').forEach(el=>el.classList.remove('motion-target'))}
+ function cancel(){generation++;for(const a of animations)a.cancel();animations.clear();layer.replaceChildren();document.querySelectorAll('.motion-target').forEach(el=>el.classList.remove('motion-target'));document.querySelectorAll('.impact-pending-stack').forEach(el=>el.classList.remove('impact-pending-stack'))}
  function nodeAt(src,at,{flip=false,backOnly=false}={}){
   const node=document.createElement('div');node.className='card-flight'
   Object.assign(node.style,{left:at.left+'px',top:at.top+'px',width:at.width+'px',height:at.height+'px'})
@@ -39,56 +39,77 @@ function createCardFlight(layer){
   }
   return a.finally(()=>{node.remove();if(token===generation)target?.classList.remove('motion-target')})
  }
- // A draw has three real stages: approach/flip, contact, then collection.
- // The old public field cards are held as visual copies until contact, even
- // though the post-action board has already been painted (and remains locked).
- async function draw({src,from,target,to:dest,contact,kind='miss',companions=[],onImpact=()=>{}}){
-  const token=generation,to=rect(target)||dest,hit=kind!=='miss'
+ // Hand play and deck draws share the same contact, pulse and collection
+ // sequence. A hand card has a faster approach and only flips if it was hidden.
+ async function impact({src,from,target,to:dest,contact,kind='miss',origin='deck',flip=origin==='deck',companions=[],onImpact=()=>{}}){
+  const token=generation,to=rect(target)||dest,hit=kind!=='miss',ppuk=kind==='ppuk'
   const touch=valid(contact)?contact:to
   if(reduced()||!valid(from)||!valid(to)||!valid(touch)||!layer.animate){onImpact(kind);return}
   const related=companions.filter(c=>valid(c.from)&&valid(rect(c.target)||c.to))
   const targets=new Set([target,...related.map(c=>c.target)].filter(Boolean)),ghosts=new Map()
+  const stack=ppuk?target?.closest?.('.ppuk-stack'):null
   let landing=null
   for(const el of targets)el.classList.add('motion-target')
+  stack?.classList.add('impact-pending-stack')
   try{
-   for(const c of related)if(c.hold)ghosts.set(c,nodeAt(c.src,c.from).node)
-   await fly({src,from,to:touch,flip:true,landing:true,duration:hit?305:270})
+   const approachMs=origin==='hand'?220:hit?305:270
+   // Keep struck field faces behind the approaching hand/deck card.
+   for(const c of related)if(c.hold&&!(ppuk&&c.returnToStack))ghosts.set(c,{node:nodeAt(c.src,c.from).node,at:c.from})
+   const approach=[fly({src,from,to:touch,flip,landing:true,duration:approachMs})]
+   for(const c of related)if(c.hold&&ppuk&&c.returnToStack){
+    // On a real ppuk, the two cards just collected return from their
+    // previous pile, arriving at their actual stack coordinates just
+    // before the third card lands. Do not reveal the ppuk badge early.
+    const at=rect(c.target)||c.to
+    approach.push(fly({src:c.src,from:c.from,to:at,duration:approachMs-12,delay:Math.round(approachMs*.43)}).then(()=>{
+     if(token===generation)ghosts.set(c,{node:nodeAt(c.src,at).node,at})
+    }))
+   }
+   await Promise.allSettled(approach)
    if(token!==generation)return
-   // This promise resolves on the actual landing frame, so sound doesn't lead the card.
+   // Contact occurs after the approach animation actually finishes.
    landing=nodeAt(src,touch).node
    landing.style.transformOrigin='center'
    onImpact(kind)
-   const pulseMs=hit?100:55,heavy=['ppuk','ttadak','recover','self','last'].includes(kind)
-   const bounce=animate(landing,[{transform:'scale(1)'},{transform:`translateY(2px) scale(${hit?1.08:1.025},${hit?.91:.97})`,offset:.23},{transform:'translateY(-2px) scale(.98,1.035)',offset:.57},{transform:'scale(1)'}],{duration:pulseMs,fill:'both'})
-   const shakes=[...ghosts.values()].map(g=>animate(g,[{transform:'translateX(0)'},{transform:`translateX(${heavy?-3:-2}px) rotate(-2deg)`,offset:.26},{transform:'translateX(2px) rotate(1deg)',offset:.58},{transform:'translateX(0)'}],{duration:pulseMs,fill:'both'}))
+   const pulseMs=ppuk?155:hit?(origin==='hand'?87:100):55,heavy=['ttadak','recover','self','last'].includes(kind)
+   // Apply the same downward offset to all three stacked cards for a
+   // cohesive heavy hit, instead of scattering the pair away from the ppuk.
+   const stomp=[{transform:'translateY(0) scale(1)'},{transform:'translateY(6px) scale(1.055,.9)',offset:.22},{transform:'translateY(-1px) scale(1,1.025)',offset:.58},{transform:'translateY(0) scale(1)'}]
+   const bounce=animate(landing,ppuk?stomp:[{transform:'scale(1)'},{transform:`translateY(2px) scale(${hit?1.08:1.025},${hit?.91:.97})`,offset:.23},{transform:'translateY(-2px) scale(.98,1.035)',offset:.57},{transform:'scale(1)'}],{duration:pulseMs,fill:'both'})
+   const shakes=[...ghosts.values()].map(({node})=>{
+    if(ppuk)node.style.transformOrigin='center'
+    return animate(node,ppuk?stomp:[{transform:'translateX(0)'},{transform:`translateX(${heavy?-3:-2}px) rotate(-2deg)`,offset:.26},{transform:'translateX(2px) rotate(1deg)',offset:.58},{transform:'translateX(0)'}],{duration:pulseMs,fill:'both'})
+   })
    if(hit){
-    const burst=document.createElement('span');burst.className='card-impact-ring'+(kind==='ppuk'?' dud':'')
-    const radius=Math.max(24,Math.min(82,touch.width*1.15))
+    const burst=document.createElement('span');burst.className='card-impact-ring'+(ppuk?' dud solid-hit':origin==='hand'?' hand-hit':'')
+    const radius=Math.max(24,Math.min(ppuk?100:82,touch.width*(ppuk?1.4:1.15)))
     Object.assign(burst.style,{left:touch.left+touch.width/2-radius/2+'px',top:touch.top+touch.height*.72-radius/2+'px',width:radius+'px',height:radius+'px'})
     layer.append(burst)
-    animate(burst,[{transform:'scale(.48)',opacity:.88},{opacity:.58,offset:.24},{transform:'scale(1.65)',opacity:0}],{duration:185,easing:'cubic-bezier(.1,.8,.3,1)',fill:'both'}).finally(()=>burst.remove())
+    animate(burst,[{transform:'scale(.48)',opacity:.95},{opacity:.65,offset:.24},{transform:`scale(${ppuk?1.9:1.65})`,opacity:0}],{duration:ppuk?245:185,easing:'cubic-bezier(.1,.8,.3,1)',fill:'both'}).finally(()=>burst.remove())
    }
    await Promise.allSettled([bounce,...shakes])
    if(token!==generation)return
-   landing.remove();for(const g of ghosts.values())g.remove()
+   landing.remove();for(const g of ghosts.values())g.node.remove()
    const same=(a,b)=>Math.abs(a.left-b.left)+Math.abs(a.top-b.top)+Math.abs(a.width-b.width)+Math.abs(a.height-b.height)<2
-   // Collect only after the impact. If the drawn card stays on the field,
-   // its real DOM target becomes visible instead of an unnecessary extra flight.
-   const transfers=[]
-   if(!same(touch,to))transfers.push(fly({src,from:touch,target,to,duration:170}))
+   // Only now may won cards travel to the pile. A ppuk stays stacked at
+   // the field, with no second travel of the three already landed cards.
+   const transfers=[],collectionMs=origin==='hand'?135:170
+   if(!same(touch,to))transfers.push(fly({src,from:touch,target,to,duration:collectionMs}))
    else target?.classList.remove('motion-target')
    for(const c of related){
-    const end=rect(c.target)||c.to
-    if(!same(c.from,end))transfers.push(fly({src:c.src,from:c.from,target:c.target,to:c.to,flip:!!c.flip,duration:170}))
+    const end=rect(c.target)||c.to,from=ghosts.get(c)?.at||c.from
+    if(!same(from,end))transfers.push(fly({src:c.src,from,target:c.target,to:c.to,flip:!!c.flip,duration:collectionMs}))
     else c.target?.classList.remove('motion-target')
    }
+   // The actual three-card stack and its marker become available together.
+   stack?.classList.remove('impact-pending-stack')
    await Promise.allSettled(transfers)
   }finally{
-   landing?.remove();for(const ghost of ghosts.values())ghost.remove()
-   if(token===generation)for(const el of targets)el.classList.remove('motion-target')
+   landing?.remove();for(const ghost of ghosts.values())ghost.node.remove()
+   if(token===generation){for(const el of targets)el.classList.remove('motion-target');stack?.classList.remove('impact-pending-stack')}
   }
  }
- return {fly,draw,cancel}
+ return {fly,impact,cancel}
 }
 // Derived from the actual public cards and engine events, never the number of
 // all cards gained (which may include unrelated joker/steal bonuses).
@@ -102,7 +123,13 @@ function drawImpactPlan(card,beforeField=[],afterField=[],pending=null,events=[]
  const ids=(returned?afterField.filter(c=>c.id!==card.id&&c.m===card.m):match).map(c=>c.id)
  return {kind,ids,returned,choice:pending?.c?.id===card.id&&pending.a?.length===2}
 }
+function handImpactPlan(card,beforeField=[],afterField=[],pending=null,events=[]){
+ if(!card?.m||!beforeField.some(c=>c.id!==card.id&&c.m===card.m))return null
+ return drawImpactPlan(card,beforeField,afterField,pending,events)
+}
 function drawContact(plan,boxes,dest,field){
+ // The third card of a ppuk lands directly at its final overlapped position.
+ if(plan.kind==='ppuk'&&dest?.width&&dest?.height)return dest
  const rs=boxes.filter(r=>r?.width&&r?.height)
  if(!rs.length){
   if(plan.kind!=='miss'&&field?.width&&field?.height){
@@ -120,4 +147,4 @@ function drawContact(plan,boxes,dest,field){
  return {left:field?.width?clamp(rawX,field.left,field.left+field.width-w):rawX,top:field?.height?clamp(rawY,field.top,field.top+field.height-h):rawY,width:w,height:h}
 }
 const impactReplacesEvent=(kind,key)=>kind===key&&['ppuk','jjok','ttadak','recover','self','last'].includes(kind)
-if(typeof module!=='undefined')module.exports={createCardFlight,drawImpactPlan,drawContact,impactReplacesEvent}
+if(typeof module!=='undefined')module.exports={createCardFlight,drawImpactPlan,handImpactPlan,drawContact,impactReplacesEvent}

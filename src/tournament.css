@@ -1,7 +1,7 @@
 /* Local tournament: bracket fits its own dialog, not the game viewport. */
 #tournament-open[hidden],#tournament-progress[hidden]{display:none!important}
 #tournament-progress{display:block;font-size:12px;color:#ffe5aa;font-weight:650}
-.tournament-mode #new,.tournament-mode #settings-open,.tournament-mode #four-link,.tournament-mode #online-link,.tournament-mode #tournament-link{display:none!important}
+.tournament-mode #new{display:none!important}
 body:not(.tournament-mode) #tournament-open{display:none!important}
 .tournament-mode #tournament-open{border-color:#e8c67a;background:linear-gradient(#644b36,#3f2d29);color:#ffe8ae}
 #tournament-dialog{width:min(890px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:0;overflow:hidden;background:linear-gradient(145deg,#322633,#1c1928);border:1px solid #af8860;border-radius:18px}

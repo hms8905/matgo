@@ -1,4 +1,4 @@
-function createTournamentUI(tour,catalog,{onPlay,onCreate,onAbandon,onClose,onOpen=()=>true}={}){
+function createTournamentUI(tour,catalog,{onPlay,onCreate,onAbandon,onClose,onModeSelect,onOpen=()=>true}={}){
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
  const button=(text,fn,cls='')=>{const b=el('button',cls,text);b.type='button';b.onclick=fn;return b}
  const name=id=>id===TOURNAMENT_HUMAN?'나':catalog[id]?.short||'미정'
@@ -77,7 +77,8 @@ function createTournamentUI(tour,catalog,{onPlay,onCreate,onAbandon,onClose,onOp
    const l=el('label','tour-level','난이도 ');l.htmlFor=select.id;l.append(select)
    foot.append(l,button(champion?'새 토너먼트':'대진표 추첨',()=>createNew(Number(select.value)),'tour-primary'))
   }
-  const link=el('a','tour-exit','일반 맞고로 돌아가기');link.href='?v=41';foot.append(link)
+  const modeButton=button('싱글 모드 선택',onModeSelect,'tour-exit');modeButton.setAttribute('aria-haspopup','dialog');modeButton.setAttribute('aria-controls','single-mode-dialog');foot.append(modeButton)
+  const online=el('a','online-link tour-online','온라인 대전');online.href='online.html?v=44';foot.append(online)
  }
  function createNew(level){onCreate(level);playing=false;mandatory=true;render()}
  function open({required=false,inPlay=false}={}){
@@ -89,3 +90,4 @@ function createTournamentUI(tour,catalog,{onPlay,onCreate,onAbandon,onClose,onOp
  openButton.onclick=()=>open({inPlay:true})
  return {dialog:dlg,open,render}
 }
+

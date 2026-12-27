@@ -2,9 +2,9 @@ async function game(){
  const $=id=>document.getElementById(id)
  const mode=new URLSearchParams(location.search).get('mode'),four=mode==='four',three=four||mode==='gostop',playerCount=three?3:2
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
- $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=34':'?mode=gostop&v=34';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=34':'?mode=four&v=34'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V34 · 4인':'달빛고스톱 V34'}
- $('online-link').href='online.html?v=34'+(four?'&mode=four':three?'&mode=gostop':'')
+ $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=34.1':'?mode=gostop&v=34.1';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=34.1':'?mode=four&v=34.1'
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V34.1 · 4인':'달빛고스톱 V34.1'}
+ $('online-link').href='online.html?v=34.1'+(four?'&mode=four':three?'&mode=gostop':'')
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)
  const {deal,act,ai,aiGo,aiGukjin,score,cards,defaults,options,special,specialForCard,remaining}=e

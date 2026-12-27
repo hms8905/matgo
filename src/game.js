@@ -3,10 +3,10 @@ async function game(){
  const mode=new URLSearchParams(location.search).get('mode'),tournamentMode=mode==='tournament',four=mode==='four',three=four||mode==='gostop',playerCount=three?3:2
  document.body.classList.toggle('tournament-mode',tournamentMode);
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
- $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=37':'?mode=gostop&v=37';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=37':'?mode=four&v=37'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V37 · 4인':'달빛고스톱 V37'}
- $('online-link').href='online.html?v=37'+(four?'&mode=four':three?'&mode=gostop':'')
- if(tournamentMode){$('game-title').textContent='달빛 토너먼트';document.title='달빛 토너먼트 V37';$('mode-switch').textContent='일반 맞고';$('mode-switch').href='?v=37';$('tournament-open').hidden=false;$('tournament-progress').hidden=false;document.querySelector('#rules p').textContent='8인 토너먼트 · 대결마다 각 100P 시작. 2승을 먼저 얻거나 상대가 0P가 되면 다음 라운드에 진출합니다. 나가리는 재경기하며 완료한 판까지 저장합니다. 진행 중인 판은 새로고침 시 다시 시작합니다.'}
+ $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=37.1':'?mode=gostop&v=37.1';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=37.1':'?mode=four&v=37.1'
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V37.1 · 4인':'달빛고스톱 V37.1'}
+ $('online-link').href='online.html?v=37.1'+(four?'&mode=four':three?'&mode=gostop':'')
+ if(tournamentMode){$('game-title').textContent='달빛 토너먼트';document.title='달빛 토너먼트 V37.1';$('mode-switch').textContent='일반 맞고';$('mode-switch').href='?v=37.1';$('tournament-open').hidden=false;$('tournament-progress').hidden=false;document.querySelector('#rules p').textContent='8인 토너먼트 · 대결마다 각 100P 시작. 2승을 먼저 얻거나 상대가 0P가 되면 다음 라운드에 진출합니다. 나가리는 재경기하며 완료한 판까지 저장합니다. 진행 중인 판은 새로고침 시 다시 시작합니다.'}
 
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)
@@ -76,7 +76,7 @@ async function game(){
  const showingOutcome=()=>s?.phase==='end'&&!settlementReady
  let storage
  try{storage=window.localStorage}catch{}
- const achievementUI=createAchievementUI({storage,onOpen:()=>{if(starting||dealing||decisionBusy||showingOutcome())return false;clearTimeout(timer);return true},onClose:()=>render()})
+ const achievementUI=createAchievementUI({storage,onOpen:()=>{if(starting||dealing||decisionBusy||showingOutcome())return false;clearTimeout(timer);return true},onClose:()=>{if(!dealing)render()}})
  const opponentLedgers=new Map()
  function getLedger(id){if(!opponentLedgers.has(id))opponentLedgers.set(id,createLedger(storage,characterCatalog[id].short,id));return opponentLedgers.get(id)}
  let ledger=tournamentMode?null:four?createGostopLedger(storage,allNames,{key:'moonlit-four-ledger-v19'}):three?createGostopLedger(storage,allNames,{key:'moonlit-gostop-ledger-v24',legacy:{key:'moonlit-gostop-ledger-v18',size:3}}):getLedger(characterId)
@@ -140,13 +140,15 @@ async function game(){
  const board=createBoardUI({e,art,getSkin:()=>cardSkin,getRules:()=>rules})
  const {fitCards,card}=board
  const coreAct=(s,x)=>{const r=contract.resolve(s,contract.actor(s),contract.action(s,x));if(r.ok)act(s,r.x)}
- function render(){
+ // The deal animation holds references to the freshly rendered card nodes.
+ // A delayed dialog close must never replace them while they're hidden.
+ function render(prepareDeal=false){
+  if(starting||!s||(dealing&&prepareDeal!==true))return
   clearTimeout(timer)
-  if(starting||!s)return
   $('new').disabled=showingOutcome()||dealing||decisionBusy
   if(tournamentMode){$('tournament-open').disabled=showingOutcome()||dealing||decisionBusy;updateTournament()}
-  $('record').disabled=showingOutcome()||decisionBusy
-  $('settings-open').disabled=showingOutcome()||decisionBusy
+  $('record').disabled=showingOutcome()||decisionBusy||dealing
+  $('settings-open').disabled=showingOutcome()||decisionBusy||dealing
   $('achievements-open').disabled=showingOutcome()||decisionBusy||dealing
   const view=contract.board(s,0);if(spectator()){view.hand=[];view.actions=[];view.spectator=true}
   if(four){$('four-summary').hidden=false;$('four-summary').textContent=roundInfo?allNames[roundInfo.sitter]+' · '+(roundInfo.forced?'광팔기 '+roundInfo.sellCards.length+'장 · '+roundInfo.price+'P씩':'자진 포기')+' · '+ledger.data.balance[roundInfo.sitter]+'P'+(spectator()?' · 관전 중':''):'4인 대기';if(spectator()&&!dealing&&s.phase!=='end'){const skip=document.createElement('button');skip.type='button';skip.id='skip-spectator';skip.textContent='이번 판 스킵';skip.onclick=skipSpectator;$('four-summary').append(' ',skip)}}
@@ -388,7 +390,7 @@ async function game(){
   if(s.phase==='end')express(s.winner!=null&&aiIds[s.winner]?'win':s.winner===0?'lose':'draw',s.winner??1)
   else if(s.phase==='total')express(s.totalOwner>0?'ownTotal':'otherTotal',s.totalOwner>0?s.totalOwner:1)
   else express('start',s.turn||1)
-  if(!four){dealing=true;render();try{await dealer.board($('game-board'),0,s.starter,playerCount)}finally{dealing=false}}
+  if(!four){dealing=true;try{render(true);await dealer.board($('game-board'),0,s.starter,playerCount)}finally{dealing=false}}
   const sale=four&&roundInfo?brightSaleNotice({forced:roundInfo.forced,sold:roundInfo.sellCards.length,price:roundInfo.price,sitter:roundInfo.sitter},0,allNames):null
   presentSpecial([sale,noticeFor([],s.winner,'deal')],row)
  }
@@ -514,7 +516,7 @@ async function game(){
  if(tournamentMode){
   tourUI=createTournamentUI(tournament,characterCatalog,{
    onOpen:()=>{if(starting||dealing||decisionBusy||showingOutcome())return false;clearTimeout(timer);return true},
-   onClose:()=>render(),
+   onClose:()=>{if(!dealing)render()},
    onCreate:level=>{clearTournamentBoard();tournament.create(level,tournamentBaseRules);updateTournament()},
    onAbandon:()=>{clearTournamentBoard();tournament.abandon();updateTournament()},
    onPlay:startTournamentMatch})

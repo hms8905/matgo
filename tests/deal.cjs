@@ -43,3 +43,43 @@ const el=face=>{const classes=new Set();return {classes,classList:{add:k=>classe
  for(const m of online.matchAll(/addEventListener\('close',([^\n]*)/g))if(/render\(\)/.test(m[1]))assert(/if\(!motionBusy&&view\?\.phase==='end'\)render\(\)/.test(m[1]),'online close handler may re-render outside settled end: '+m[1])
  console.log('Dialog close during opening deal keeps hands hidden (single and online)')
 }
+
+// Reproduce the tournament's delayed dialog-close race with the real single
+// render function and the real opening motion. Rebuilding the DOM even once
+// before the motion resolves replaces hidden targets with visible card faces.
+;(async()=>{
+ const fs=require('node:fs'),vm=require('node:vm')
+ const source=fs.readFileSync(__dirname+'/../src/game.js','utf8')
+ const from=source.indexOf(' function render('),to=source.indexOf(' const sounds=',from)
+ assert(from>=0&&to>from,'single render function')
+ assert(/dealing=true;try\{render\(true\);await dealer\.board/.test(source),'only the initial setup may render during a deal')
+ const nodes=new Map()
+ const $=id=>{if(!nodes.has(id))nodes.set(id,{replaceChildren(){}});return nodes.get(id)}
+ let targets=[],paints=0,locked
+ const ctx=vm.createContext({$,s:{phase:'play',turn:0,log:[],events:[],result:''},timer:0,clearTimeout(){},starting:false,dealing:true,decisionBusy:false,tournamentMode:true,three:false,four:false,
+  updateTournament(){},showingOutcome:()=>false,contract:{board:()=>({})},spectator:()=>false,balances:()=>[100,100],title:['나','AI'],rules:{difficulty:1},
+  board:{render(v,options){paints++;locked=options.locked;targets=[el(true),el(false),el(true)];return {mine:false,pick:false,actions:[]}}},
+  tally:()=>'',renderRoundResult(){},fitCards(){}})
+ vm.runInContext(source.slice(from,to),ctx)
+ vm.runInContext('render(true)',ctx)
+ assert.equal(paints,1);assert.equal(locked,true,'input locked during deal')
+ const flightResolvers=[]
+ const flight={cancel(){while(flightResolvers.length)flightResolvers.shift()()},fly(){return new Promise(resolve=>flightResolvers.push(resolve))}}
+ const motion=createDealMotion({animate(){}},{flight,reduced:()=>false})
+ const [hand,back,field]=targets
+ const pending=motion.play({source:{getBoundingClientRect:()=>({left:0,top:0,width:25,height:40})},hands:[[{element:hand,faceUp:true}],[{element:back,faceUp:false}]],field:[{element:field,faceUp:true}]})
+ assert([hand,back,field].every(x=>x.classes.has('deal-pending')))
+ // A delayed close event and any other ordinary render request cannot replace targets.
+ vm.runInContext('render();render()',ctx)
+ assert.equal(paints,1,'popup close repainted the hidden cards during the deal')
+ assert.equal(targets[0],hand);assert(hand.classes.has('deal-pending'))
+ flightResolvers.shift()();await Promise.resolve()
+ assert(!hand.classes.has('deal-pending'));assert(back.classes.has('deal-pending'));assert(field.classes.has('deal-pending'))
+ vm.runInContext('render()',ctx);assert.equal(paints,1)
+ while(flightResolvers.length)flightResolvers.shift()()
+ await pending
+ assert([hand,back,field].every(x=>!x.classes.has('deal-pending')))
+ vm.runInContext('dealing=false;render()',ctx)
+ assert.equal(paints,2);assert.equal(locked,false,'input restored after dealing')
+ console.log('Tournament popup-close race: card nodes remain hidden until their own flight finishes; input restored afterward')
+})().catch(e=>{console.error(e);process.exitCode=1})

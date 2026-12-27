@@ -1,4 +1,31 @@
 // Shared card movement; each controller decides when to animate.
+// Snapshot only public field cards and existing ppuk markers before the
+// controller renders the post-action board. New captures must not cause
+// unrelated cards to recenter or resize while the incoming card is in flight.
+function fieldLayoutNodes(field){
+ const nodes=Array.from(field?.querySelectorAll?.('.card[data-id], .ppuk-marker')||[])
+ return nodes.map(node=>{
+  const marker=node.classList.contains('ppuk-marker')
+  const ids=marker?Array.from(node.parentElement.querySelectorAll('.card[data-id]'),c=>Number(c.dataset.id)):[Number(node.dataset.id)]
+  return {node,ids,key:marker?'stack:'+ids.join(','):'card:'+ids[0]}
+ })
+}
+function captureFieldLayout(field,plan){
+ // Preserve V40's placement for misses, pending choices and the newly
+ // formed ppuk stack: only completed hits close gaps in the old field.
+ if(!plan||plan.kind==='miss'||plan.kind==='ppuk'||plan.choice)return []
+ return fieldLayoutNodes(field).map(({node,ids,key})=>{
+  const from=node.getBoundingClientRect(),clone=node.cloneNode(true),css=getComputedStyle(node)
+  // The overlay lives outside .field, so preserve the original card's
+  // actual edge and shadow (especially the smaller mobile cards).
+  Object.assign(clone.style,{boxShadow:css.boxShadow,borderRadius:css.borderRadius})
+  return {key,ids,from,clone}
+ })
+}
+function fieldReflowPlan(field,before,excluded=[]){
+ const skip=new Set(excluded),after=new Map(fieldLayoutNodes(field).map(x=>[x.key,x.node]))
+ return before.filter(x=>!x.ids.some(id=>skip.has(id))&&after.has(x.key)).map(x=>({...x,target:after.get(x.key)}))
+}
 function createCardFlight(layer){
  let animations=new Set(),generation=0
  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -41,17 +68,31 @@ function createCardFlight(layer){
  }
  // Hand play and deck draws share the same contact, pulse and collection
  // sequence. A hand card has a faster approach and only flips if it was hidden.
- async function impact({src,from,target,to:dest,contact,kind='miss',origin='deck',flip=origin==='deck',companions=[],onImpact=()=>{}}){
+ async function impact({src,from,target,to:dest,contact,kind='miss',origin='deck',flip=origin==='deck',companions=[],resting=[],onImpact=()=>{}}){
   const token=generation,to=rect(target)||dest,hit=kind!=='miss',ppuk=kind==='ppuk'
   const touch=valid(contact)?contact:to
   if(reduced()||!valid(from)||!valid(to)||!valid(touch)||!layer.animate){onImpact(kind);return}
   const related=companions.filter(c=>valid(c.from)&&valid(rect(c.target)||c.to))
   const targets=new Set([target,...related.map(c=>c.target)].filter(Boolean)),ghosts=new Map()
+  const same=(a,b,epsilon=2)=>Math.abs(a.left-b.left)+Math.abs(a.top-b.top)+Math.abs(a.width-b.width)+Math.abs(a.height-b.height)<epsilon
+  const parked=[]
+  // Rendered field nodes are already in their final flex layout. Park
+  // unchanged cards at the exact pre-action rectangles until collection
+  // finishes. These ghosts are visual only; their originals own all input.
+  for(const c of resting){
+   const end=rect(c.target)
+   if(!valid(c.from)||!valid(end)||same(c.from,end,.5)||targets.has(c.target))continue
+   const node=c.clone
+   node.removeAttribute('id');node.removeAttribute('data-id');node.removeAttribute('data-motion-id');node.setAttribute('aria-hidden','true');node.setAttribute('tabindex','-1')
+   Object.assign(node.style,{position:'absolute',left:c.from.left+'px',top:c.from.top+'px',width:c.from.width+'px',height:c.from.height+'px',right:'auto',bottom:'auto',margin:'0',maxWidth:'none',minWidth:'0',transform:'none',transformOrigin:'top left',transition:'none',pointerEvents:'none',boxSizing:'border-box'})
+   targets.add(c.target);parked.push({node,from:c.from,target:c.target})
+  }
   const stack=ppuk?target?.closest?.('.ppuk-stack'):null
   let landing=null
   for(const el of targets)el.classList.add('motion-target')
   stack?.classList.add('impact-pending-stack')
   try{
+   for(const c of parked)layer.append(c.node)
    const approachMs=origin==='hand'?220:hit?305:270
    // Keep struck field faces behind the approaching hand/deck card.
    for(const c of related)if(c.hold&&!(ppuk&&c.returnToStack))ghosts.set(c,{node:nodeAt(c.src,c.from).node,at:c.from})
@@ -90,7 +131,6 @@ function createCardFlight(layer){
    await Promise.allSettled([bounce,...shakes])
    if(token!==generation)return
    landing.remove();for(const g of ghosts.values())g.node.remove()
-   const same=(a,b)=>Math.abs(a.left-b.left)+Math.abs(a.top-b.top)+Math.abs(a.width-b.width)+Math.abs(a.height-b.height)<2
    // Only now may won cards travel to the pile. A ppuk stays stacked at
    // the field, with no second travel of the three already landed cards.
    const transfers=[],collectionMs=origin==='hand'?135:170
@@ -104,8 +144,16 @@ function createCardFlight(layer){
    // The actual three-card stack and its marker become available together.
    stack?.classList.remove('impact-pending-stack')
    await Promise.allSettled(transfers)
+   if(token!==generation)return
+   // Only after the won cards have left the table may the remaining
+   // field cards close the gaps. Independent stacks keep their badge.
+   await Promise.allSettled(parked.map(({node,from,target})=>{
+    const end=rect(target)
+    if(!valid(end))return Promise.resolve()
+    return animate(node,[{transform:'none'},{transform:`translate3d(${end.left-from.left}px,${end.top-from.top}px,0) scale(${end.width/from.width},${end.height/from.height})`}],{duration:155,easing:'cubic-bezier(.2,.7,.25,1)',fill:'both'})
+   }))
   }finally{
-   landing?.remove();for(const ghost of ghosts.values())ghost.node.remove()
+   landing?.remove();for(const ghost of ghosts.values())ghost.node.remove();for(const c of parked)c.node.remove()
    if(token===generation){for(const el of targets)el.classList.remove('motion-target');stack?.classList.remove('impact-pending-stack')}
   }
  }
@@ -147,4 +195,4 @@ function drawContact(plan,boxes,dest,field){
  return {left:field?.width?clamp(rawX,field.left,field.left+field.width-w):rawX,top:field?.height?clamp(rawY,field.top,field.top+field.height-h):rawY,width:w,height:h}
 }
 const impactReplacesEvent=(kind,key)=>kind===key&&['ppuk','jjok','ttadak','recover','self','last'].includes(kind)
-if(typeof module!=='undefined')module.exports={createCardFlight,drawImpactPlan,handImpactPlan,drawContact,impactReplacesEvent}
+if(typeof module!=='undefined')module.exports={createCardFlight,captureFieldLayout,fieldReflowPlan,drawImpactPlan,handImpactPlan,drawContact,impactReplacesEvent}

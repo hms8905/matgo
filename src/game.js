@@ -3,10 +3,10 @@ async function game(){
  const mode=new URLSearchParams(location.search).get('mode'),tournamentMode=mode==='tournament',four=mode==='four',three=four||mode==='gostop',playerCount=three?3:2
  document.body.classList.toggle('tournament-mode',tournamentMode);
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
- $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=40':'?mode=gostop&v=40';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=40':'?mode=four&v=40'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V40 · 4인':'달빛고스톱 V40'}
- $('online-link').href='online.html?v=40'+(four?'&mode=four':three?'&mode=gostop':'')
- if(tournamentMode){$('game-title').textContent='달빛 토너먼트';document.title='달빛 토너먼트 V40';$('mode-switch').textContent='일반 맞고';$('mode-switch').href='?v=40';$('tournament-open').hidden=false;$('tournament-progress').hidden=false;document.querySelector('#rules p').textContent='8인 토너먼트 · 대결마다 각 100P 시작. 2승을 먼저 얻거나 상대가 0P가 되면 다음 라운드에 진출합니다. 나가리는 재경기하며 완료한 판까지 저장합니다. 진행 중인 판은 새로고침 시 다시 시작합니다.'}
+ $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=41':'?mode=gostop&v=41';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=41':'?mode=four&v=41'
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V41 · 4인':'달빛고스톱 V41'}
+ $('online-link').href='online.html?v=41'+(four?'&mode=four':three?'&mode=gostop':'')
+ if(tournamentMode){$('game-title').textContent='달빛 토너먼트';document.title='달빛 토너먼트 V41';$('mode-switch').textContent='일반 맞고';$('mode-switch').href='?v=41';$('tournament-open').hidden=false;$('tournament-progress').hidden=false;document.querySelector('#rules p').textContent='8인 토너먼트 · 대결마다 각 100P 시작. 2승을 먼저 얻거나 상대가 0P가 되면 다음 라운드에 진출합니다. 나가리는 재경기하며 완료한 판까지 저장합니다. 진행 중인 판은 새로고침 시 다시 시작합니다.'}
 
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)
@@ -245,7 +245,7 @@ async function game(){
   return {left:r.left+r.width/2-width/2,top:r.top,width,height:width*1.5}
  }
  function presentImpact(played,plan,old,{from,deck,field,origin='deck'},gained,notice,entry){
-  const current=s;impactBusy=origin;decisionBusy=true;render('impact')
+  const current=s,fieldBefore=captureFieldLayout($('field'),plan);impactBusy=origin;decisionBusy=true;render('impact')
   const targetOf=id=>document.querySelector('.table .card[data-id="'+id+'"]')
   const target=targetOf(played.id),dest=target?.getBoundingClientRect()
   const bonuses=plan.kind==='ppuk'?(s.ppukBonuses?.[played.m]||[]):[]
@@ -258,7 +258,7 @@ async function game(){
   const boxes=companions.filter(c=>c.hold).map(c=>c.from)
   const contact=drawContact(plan,boxes,dest,field)
   let cutin=null,struck=false
-  flights.impact({src:art(cards[played.id]),from,target,to:dest,contact,origin,flip:origin==='deck'||!old.has(played.id),kind:plan.kind,companions,onImpact:kind=>{
+  flights.impact({src:art(cards[played.id]),from,target,to:dest,contact,origin,flip:origin==='deck'||!old.has(played.id),kind:plan.kind,companions,resting:fieldReflowPlan($('field'),fieldBefore,[played.id,...ids]),onImpact:kind=>{
    if(s!==current||!impactBusy)return
    struck=true;sounds.impactSound(kind,origin)
    // Show the ppuk stack and its solid hit BEFORE the large cut-in.

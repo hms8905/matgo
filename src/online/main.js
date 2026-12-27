@@ -1,5 +1,5 @@
 import {createEmoteUI} from './emote-ui.js?v=39'
-import {onlineMotion} from './motion.js?v=40'
+import {onlineMotion} from './motion.js?v=41'
 import {guestSlots,roomSize,slotsOf,guestCount,full,modeName,seatOf,pileSeat,tableOf,tally,applyGuestBatch,liveJoin,guestAt,pendingAt,reservationCount,queueWanted,autoFillDeadline,pendingPromotions} from './session.js?v=33'
 const $=id=>document.getElementById(id)
 // 2 players: 1:1 맞고. 3 players: 고스톱. 4 players: 고스톱 where three play each round and

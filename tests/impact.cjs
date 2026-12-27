@@ -1,6 +1,6 @@
 // Pure motion planning, timing and cancellation with a minimal Web Animations mock.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
-const {drawImpactPlan,handImpactPlan,drawContact,impactReplacesEvent}=require('../src/effects/motion.js')
+const {captureFieldLayout,fieldReflowPlan,drawImpactPlan,handImpactPlan,drawContact,impactReplacesEvent}=require('../src/effects/motion.js')
 const c=(id,m=1)=>({id,m}),card=c(1),pair=c(2),other=c(3,2),second=c(4)
 assert.equal(drawImpactPlan(c(9,0),[pair],[],null,[]),null)
 assert.deepEqual(drawImpactPlan(card,[other],[],null,['조커 · 피 2장']),{kind:'miss',ids:[],returned:false,choice:false})
@@ -65,8 +65,9 @@ console.log(count+' real engine draws; '+withJoker+' with joker prefix; '+ppuks+
 let reduced=false,animations=[],nodes=[]
 function element(bounds){
  const classes=new Set()
- const obj={style:{},children:[],classes,rect:bounds,
-  classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)},
+ const obj={style:{},children:[],classes,rect:bounds,attrs:{},
+  setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},cloneNode(){const clone=element(this.rect);clone.dataset={...this.dataset};for(const c of classes)clone.classList.add(c);return clone},
+  classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k)},
   append(...cs){this.children.push(...cs);for(const c of cs)c.parent=this},
   replaceChildren(){for(const c of this.children.slice())c.remove()},
   getBoundingClientRect(){return this.rect},
@@ -75,7 +76,11 @@ function element(bounds){
  nodes.push(obj);return obj
 }
 const document={createElement:()=>element(),querySelectorAll:q=>nodes.filter(x=>x.classes.has(q.slice(1)))}
-const create=vm.runInNewContext(fs.readFileSync(__dirname+'/../src/effects/motion.js','utf8')+'\ncreateCardFlight',{document,matchMedia:()=>({matches:reduced})})
+const motionSource=fs.readFileSync(__dirname+'/../src/effects/motion.js','utf8')
+const motionContext=vm.createContext({document,matchMedia:()=>({matches:reduced}),getComputedStyle:()=>({boxShadow:'test shadow',borderRadius:'3px'})})
+vm.runInContext(motionSource,motionContext)
+const create=vm.runInContext('createCardFlight',motionContext)
+const capture=vm.runInContext('captureFieldLayout',motionContext)
 const layer=element(),target=element(dest),victim=element({...dest,left:205}),deck={left:20,top:60,width:20,height:30},hits=[]
 const flights=create(layer)
 const opts={src:'drawn',from:deck,target,contact:touch,kind:'match',companions:[{src:'victim',from:a,target:victim,hold:true}],onImpact:k=>hits.push(k)}
@@ -101,6 +106,52 @@ async function tick(){for(let i=0;i<12;i++)await Promise.resolve()}
  animations[1].resolve();animations[2].resolve();animations[3].resolve();await tick()
  assert.equal(animations.length,6);assert.equal(animations[4].opts.duration,135)
  animations[4].resolve();animations[5].resolve();await hand
+ // A completed hand hit must not close the gap in the rest of the
+ // field when the post-action DOM is rendered. The old positions and
+ // sizes persist until both won cards have arrived in the pile.
+ const oldRest=element({...b,left:155}),oldStable=element({...b,left:215})
+ oldRest.dataset={id:'3'};oldStable.dataset={id:'4'}
+ const oldVictim=element(a);oldVictim.dataset={id:'2'}
+ const mark=element({left:165,top:138,width:28,height:12});mark.classList.add('ppuk-marker')
+ mark.parentElement={querySelectorAll:()=>[oldRest,oldStable]}
+ const oldField={querySelectorAll:()=>[oldVictim,oldRest,oldStable,mark]}
+ const beforeLayout=capture(oldField,matched)
+ assert.equal(beforeLayout.length,4)
+ assert.equal(capture(oldField,ppuk).length,0)
+ assert.equal(capture(oldField,pending).length,0)
+ assert.equal(capture(oldField,{kind:'miss'}).length,0)
+ const newRest=element({...oldRest.rect,left:112,width:44,height:66}),newStable=element(oldStable.rect)
+ newRest.dataset={id:'3'};newStable.dataset={id:'4'}
+ const newMark=element({...mark.rect,left:125,top:144});newMark.classList.add('ppuk-marker')
+ newMark.parentElement={querySelectorAll:()=>[newRest,newStable]}
+ const newField={querySelectorAll:()=>[newRest,newStable,newMark]}
+ const parked=fieldReflowPlan(newField,beforeLayout,[1,2])
+ assert.equal(parked.length,3)
+ const rest=parked.find(x=>x.target===newRest),badge=parked.find(x=>x.target===newMark)
+ animations=[];hits.length=0
+ const reorder=flights.impact({...opts,origin:'hand',flip:false,resting:parked})
+ assert.equal(animations.length,1)
+ assert(newRest.classes.has('motion-target'));assert(newMark.classes.has('motion-target'));assert(!newStable.classes.has('motion-target'))
+ assert.equal(rest.clone.style.left,'155px');assert.equal(rest.clone.style.width,'40px')
+ assert(layer.children.includes(rest.clone));assert(layer.children.includes(badge.clone))
+ animations[0].resolve();await tick()
+ assert.equal(animations.length,4)
+ assert(animations.every(x=>x.node!==rest.clone&&x.node!==badge.clone))
+ animations[1].resolve();animations[2].resolve();animations[3].resolve();await tick()
+ assert.equal(animations.length,6)
+ assert(animations.every(x=>x.node!==rest.clone&&x.node!==badge.clone))
+ animations[4].resolve();await tick();assert.equal(animations.length,6)
+ animations[5].resolve();await tick();assert.equal(animations.length,8)
+ assert.equal(animations[6].node,rest.clone);assert.equal(animations[7].node,badge.clone)
+ assert.equal(animations[6].opts.duration,155);assert(animations[6].frames[1].transform.includes('translate3d(-43px,0px,0) scale(1.1,1.1)'))
+ assert(newRest.classes.has('motion-target'))
+ animations[6].resolve();animations[7].resolve();await reorder
+ assert(!newRest.classes.has('motion-target'));assert(!newMark.classes.has('motion-target'));assert.equal(layer.children.length,0)
+ animations=[];const abortReflow=flights.impact({...opts,origin:'hand',flip:false,resting:parked})
+ animations[0].resolve();await tick();animations.slice(1,4).forEach(x=>x.resolve());await tick();animations.slice(4,6).forEach(x=>x.resolve());await tick()
+ assert.equal(animations.length,8);flights.cancel();await abortReflow
+ assert(!newRest.classes.has('motion-target'));assert(!newMark.classes.has('motion-target'));assert.equal(layer.children.length,0)
+ console.log('Unchanged field cards and existing markers hold their original position/size through impact and collection, then reflow, with cancellation cleanup')
  // On a ppuk both captured cards return to the exact new stacked
  // positions, then share the strong impact pulse. No extra transfer.
  animations=[];hits.length=0
@@ -141,7 +192,7 @@ async function tick(){for(let i=0;i<12;i++)await Promise.resolve()}
  const mocks={
   createCardFlight:()=>({cancel(){},fly:async p=>played.push(p),impact:async p=>{draws.push(p);p.onImpact(p.kind);sequence.push('settled:'+p.kind)}}),
   createDealMotion:()=>({cancel(){}}),createDecisionEffect:()=>({cancel(){}}),createSpecialEffect:()=>({cancel(){},show:async n=>{if(n)sequence.push('notice:'+n.key)}}),
-  isNewDeal:()=>false,specialNotice:({events=[]})=>events.some(x=>x.startsWith('뻑 ·'))?{key:'ppuk'}:null,drawImpactPlan,handImpactPlan,drawContact,impactReplacesEvent,innerWidth:800,
+  captureFieldLayout,fieldReflowPlan,isNewDeal:()=>false,specialNotice:({events=[]})=>events.some(x=>x.startsWith('뻑 ·'))?{key:'ppuk'}:null,drawImpactPlan,handImpactPlan,drawContact,impactReplacesEvent,innerWidth:800,
   matchMedia:()=>({matches:false}),document:{
    querySelectorAll:()=>[...idNodes].map(([id,node])=>({...node,dataset:{motionId:String(id)}})),
    querySelector:q=>q==='#hand .card'?el(a):idNodes.get(Number(q.match(/"(\d+)"/)?.[1]))||null

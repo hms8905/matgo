@@ -91,7 +91,7 @@ export function onlineMotion({art,cards,element,sounds,names}){
     if(notice){render({...next,...f.board,phase:'motion',actions:[],pending:f.board.pending},true);if(!impactReplacesEvent(plan?.kind,notice.key))sounds.eventSound?.(notice.key);await specialEffect.show(notice)}
     continue
    }
-   const before=collect(),size=handSize(),deck=area('deck'),oldField=area('field')
+   const before=collect(),size=handSize(),deck=area('deck'),oldField=area('field'),fieldBefore=plan?captureFieldLayout(element('field'),plan):[]
    const n=next.handCounts.length,fallback=new Map(['deck','field',...Array.from({length:n},(_,k)=>['hand'+k,'pile'+k]).flat()].map(z=>[z,anchor(z,next.seat,size,n)]))
    render({...next,...f.board,phase:'motion',actions:[],pending:f.board.pending},true)
    const d=duration(f),via=anchor('field',next.seat,size)
@@ -108,7 +108,7 @@ export function onlineMotion({art,cards,element,sounds,names}){
     const contact=drawContact(plan,companions.filter(c=>c.hold).map(c=>c.from),dest,oldField)
     let cutin=Promise.resolve()
     const from=origin==='deck'?deck||fallback.get('deck'):before.get(incoming.id)||fallback.get(incoming.from)
-    await flights.impact({src:art(cards[incoming.id]),from,target,to:dest,contact,kind:plan.kind,origin,flip:origin==='deck'||!before.has(incoming.id),companions,onImpact:kind=>{
+    await flights.impact({src:art(cards[incoming.id]),from,target,to:dest,contact,kind:plan.kind,origin,flip:origin==='deck'||!before.has(incoming.id),companions,resting:fieldReflowPlan(element('field'),fieldBefore,[incoming.id,...moves.keys()]),onImpact:kind=>{
      if(token!==generation)return
      sounds.impactSound?.(kind,origin)
      if(notice&&kind!=='ppuk'){if(!impactReplacesEvent(kind,notice.key))sounds.eventSound?.(notice.key);cutin=specialEffect.show(notice)}

@@ -10,11 +10,14 @@ let e=engines[2],model=models[2],size=2
 const policy=pointPolicy(),sounds=createGameSound()
 mountGameBoard($('game-board'))
 const msg=(s)=>{$('notice').textContent=s}
-const show=name=>{for(const id of ['lobby','waiting','match'])$(id).hidden=id!==name;document.body.classList.toggle('in-match',name==='match');const p=name==='match'?$('online-side'):document.querySelector('.online-shell');if($('notice').parentElement!==p)p.append($('notice'))}
+const show=name=>{if(name!=='match')$('achievements-open').disabled=false;for(const id of ['lobby','waiting','match'])$(id).hidden=id!==name;document.body.classList.toggle('in-match',name==='match');const p=name==='match'?$('online-side'):document.querySelector('.online-shell');if($('notice').parentElement!==p)p.append($('notice'))}
 const storageKey='moonlit-online-session-v27'
 let api,art,board,picker,skin='classic',roomCode=null,room=null,seat=null,view=null,match=null,busy=false,working=false,connected=false,unsubs=[],clearPresence=null,pendingCommands={},lastPublish=-1,presenceMap={},absentSince={},waitingSince=0,lastRefresh=0,autoPoll=0,actionPending=0,fillRequested=false,observer=null
 let presenceLoaded=false,peerLostAt=0,remoteClosed=null,closingRemote=false,lastExitRev=-1
 let resultStage=null,resultTimer=null,refreshEndReport=false
+let achievementStorage;try{achievementStorage=window.localStorage}catch{}
+const achievementUI=createAchievementUI({storage:achievementStorage,onOpen:()=>!view||view.phase==='end'&&resultStage==='settlement'})
+
 const resetResult=()=>{clearTimeout(resultTimer);resultTimer=null;resultStage=null;refreshEndReport=false}
 const terminated=()=>!!(remoteClosed||view?.departure)
 const exitMatch=()=>seat===0&&!remoteClosed?exit():leaveLocal("대기실로 돌아왔습니다.")
@@ -57,11 +60,12 @@ function report(){
  const nextLabel=terminated()?'대기실로 돌아가기':v.matchOver?'100P로 재대결':'다음 판 준비'
  const message=v.departure?(v.departure.player===i?'내가':'상대가')+(v.departure.duringRound?' 기권하여 대전이 종료되었습니다.':' 나가 기존 결산을 유지한 채 대전이 종료되었습니다.'):remoteClosed||null
  if(v.phase==='end')$('buttons').replaceChildren()
- if(n===2){const j=1-i;showPointReport({row:v.phase==='end'&&v.rows?.[0]?.kind==='round'?policy.perspective(v.rows[0],i,names()[j]):null,mine:v.balance[i],count:[v.count[i],v.count[j],v.count[2]],rows:(v.rows||[]).map(r=>policy.perspective(r,i,names()[j])),other:names()[j],saved:true,next,nextLabel,message});return}
+ if(n===2){const j=1-i;showPointReport({row:v.phase==='end'&&v.rows?.[0]?.kind==='round'?policy.perspective(v.rows[0],i,names()[j]):null,mine:v.balance[i],count:[v.count[i],v.count[j],v.count[2]],rows:(v.rows||[]).map(r=>policy.perspective(r,i,names()[j])),other:names()[j],saved:true,next,nextLabel,message});if(v.phase==='end')achievementUI.reportNotice($('history'));return}
  const rot=a=>a.slice(i).concat(a.slice(0,i)),idx=k=>k==null?null:(k-i+n)%n
  const rows=T.rows.map(r=>({...r,names:r.names?rot(r.names).map((n,k)=>k===0?'나':n):undefined,spectator:r.sitter===i,sitter:idx(r.sitter),winner:idx(r.winner),before:rot(r.before),after:rot(r.after),delta:r.after[i]-r.before[i],details:(r.details||[]).map(p=>({...p,payer:idx(p.payer),seat:idx(p.seat)}))}))
  const {wins,draws,losses,spectated}=tally(v),list=rot(T.names);list[0]='나'
  gostopPointReport({row:v.phase==='end'&&rows[0]?.kind==='round'?rows[0]:null,data:{balance:rot(T.balance),count:[wins,losses,draws],rows,spectated},names:list,seats:n,saved:true,next,nextLabel,message,reset:null})
+ if(v.phase==='end')achievementUI.reportNotice($('history'))
 }
 $('record').onclick=report
 // 4-player join phase: the two players after the dealer choose to play or sit out.
@@ -106,7 +110,7 @@ function render(v=presented||view,locked=false){
  if(!v||!room||motionBusy&&arguments.length===0)return
  if(v.phase!=='end'&&!motionBusy)resetResult()
  if(v.phase==='end'&&!motionBusy&&!locked&&!resultStage){
-  resultStage='outcome'
+  resultStage='outcome';achievementUI.flush()
   resultTimer=setTimeout(()=>{
    if(resultStage!=='outcome'||presented?.phase!=='end')return
    resultStage='settlement';render();report()
@@ -114,6 +118,7 @@ function render(v=presented||view,locked=false){
  }
  locked=locked||terminated()||!!peerLostAt
  $('record').disabled=v.phase==='end'&&resultStage!=='settlement'
+ $('achievements-open').disabled=v.phase!=='end'||resultStage!=='settlement'
  if(v.phase==='lead'){renderLead(v,locked);return}
  leadPicker?.close()
  if(v.phase==='join'){renderRoundResult($('round-result'),null);renderJoin(v,locked);return}
@@ -163,9 +168,11 @@ function accept(next){
  picker?.cancel()
  if(next.lastExit&&next.lastExit.rev>lastExitRev){lastExitRev=next.lastExit.rev;msg(next.lastExit.name+'님이 '+(next.lastExit.reason==='disconnect'?'연결이 끊겨':'나가서')+' AI가 이어서 플레이합니다.')}
  if(view&&(next.round!==view.round||view.phase==='end'&&next.phase!=='end')){
-  resetResult();if($('box').open)$('box').close()
+  resetResult();achievementUI.beginRound();if($('box').open)$('box').close()
  }
  if(next.departure&&!view?.departure&&resultStage==='settlement')refreshEndReport=true
+ if(next.phase!=='end')achievementUI.close()
+ if(next.achievement&&roomCode&&room)achievementUI.record({...next.achievement,online:true},'online:'+roomCode+':'+room.created+':'+(next.me??next.seat)+':'+next.achievement.serial)
  view=next;actionPending=0
  if(!presented&&!motionBusy&&next.rev!==0&&!next.entry){presented=next;render();return}
  presentationQueue.push(next);drainPresentation()
@@ -360,6 +367,7 @@ function setSize(n){
  if(art)bindBoard()
 }
 async function leaveLocal(message){
+ achievementUI.close();achievementUI.flush();achievementUI.beginRound()
  await detach();resetResult();remoteClosed=null;closingRemote=false;presenceLoaded=false;peerLostAt=0;lastExitRev=-1;picker?.cancel();leadPicker?.close();if($('box').open)$('box').close();if($('four-join').open)$('four-join').close();presentationGeneration++;presentationQueue=[];motion?.cancel();renderRoundResult($('round-result'),null);motionBusy=false;presented=null;roomCode=null;room=null;seat=null;view=null;match=null;pendingCommands={};presenceMap={};lastPublish=-1;actionPending=0;absentSince={};fillRequested=false;autoFillAt=0;queueOpen=null;setSize(2);saveRoom();show('lobby');enable();msg(message||'대기실로 돌아왔습니다.')
 }
 async function closeRemote(message,fetchFinal=false){

@@ -324,7 +324,25 @@ function engine(playerCount=2){
  function aiGukjin(s,level=s.rules.difficulty??1,strategy=null){
   return chooseGukjin(aiView(s),level,strategy)
  }
+ // Achievement counters are public events, kept separate from scoring and AI.
+ // Record only actual resolved events, not UI animation text or bonus duplicates.
+ function achievementEvent(s,label){
+  const tag=/^\d+월 폭탄 ·/.test(label)?'bomb':/^\d+월 흔들기 ·/.test(label)?'shake':label==='자뻑 회수'?'selfRecover':label==='뻑 회수'?'recover':label==='쪽'?'jjok':label==='따닥'?'ttadak':label==='쓸'?'sweep':label.startsWith('뻑 ·')?'ppuk':null
+  if(tag){const a=(s.achievementEvents??=array(()=>({})))[s.turn];a[tag]=(a[tag]||0)+1}
+ }
+ // Only an ended round can yield a receipt. No hands, deck or hidden IDs.
+ function achievementSummary(s,i){
+  if(s.phase!=='end'||s.saleEnded||s.settlement?.label==='기권'||s.result==='대결 종료'||!Number.isInteger(i)||i<0||i>=playerCount)return null
+  const a=s.won[i],r=s.rules,v=score(a,r),won=s.winner===i
+  const ev=s.achievementEvents?.[i]||{}
+  const n=k=>Math.max(0,Math.min(48,Math.floor(Number(ev[k])||0)))
+  return {result:won?'win':s.winner==null?'draw':'loss',points:won?Math.max(0,Number(s.settlement?.points)||0):0,go:s.go[i]||0,bright:v.g,
+   godori:!!r.godori&&count(a,'새')===3,red:!!r.red&&count(a,'홍단')===3,blue:!!r.blue&&count(a,'청단')===3,grass:!!r.grass&&count(a,'초단')===3,
+   total:won&&s.settlement?.label==='총통',threePpuk:won&&s.settlement?.label==='삼뻑',joker:count(a,'조커'),
+   bomb:n('bomb'),shake:n('shake'),recover:n('recover')+n('selfRecover'),selfRecover:n('selfRecover'),jjok:n('jjok'),ttadak:n('ttadak'),sweep:n('sweep'),ppuk:n('ppuk')}
+ }
  function event(s,label,steal=0){
+  achievementEvent(s,label)
   let got=0
   for(const j of others(s.turn)){
    const from=s.won[j]
@@ -498,5 +516,5 @@ function engine(playerCount=2){
     else if(x==='go'){s.last[i]=score(s.won[i],s.rules).total;s.go[i]++;s.log.push('고!');advance(s)}
   }
  }
- return {deal,act,ai,aiPick,aiGo,aiGukjin,aiView,strategyFor,setPublicHistory,rememberPublicRound,score,cards,defaults,options,settlement,special,specialForCard,remaining}
+ return {deal,act,ai,aiPick,aiGo,aiGukjin,aiView,achievementSummary,strategyFor,setPublicHistory,rememberPublicRound,score,cards,defaults,options,settlement,special,specialForCard,remaining}
 }

@@ -3,10 +3,10 @@ async function game(){
  const mode=new URLSearchParams(location.search).get('mode'),tournamentMode=mode==='tournament',four=mode==='four',three=four||mode==='gostop',playerCount=three?3:2
  document.body.classList.toggle('tournament-mode',tournamentMode);
  document.body.classList.toggle('gostop-mode',three);document.body.classList.toggle('four-mode',four)
- $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=37.1':'?mode=gostop&v=37.1';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=37.1':'?mode=four&v=37.1'
- if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V37.1 · 4인':'달빛고스톱 V37.1'}
- $('online-link').href='online.html?v=37.1'+(four?'&mode=four':three?'&mode=gostop':'')
- if(tournamentMode){$('game-title').textContent='달빛 토너먼트';document.title='달빛 토너먼트 V37.1';$('mode-switch').textContent='일반 맞고';$('mode-switch').href='?v=37.1';$('tournament-open').hidden=false;$('tournament-progress').hidden=false;document.querySelector('#rules p').textContent='8인 토너먼트 · 대결마다 각 100P 시작. 2승을 먼저 얻거나 상대가 0P가 되면 다음 라운드에 진출합니다. 나가리는 재경기하며 완료한 판까지 저장합니다. 진행 중인 판은 새로고침 시 다시 시작합니다.'}
+ $('mode-switch').textContent=three?'맞고':'고스톱';$('mode-switch').href=three?'?v=38':'?mode=gostop&v=38';$('four-link').textContent=four?'3인 고스톱':'4인 고스톱';$('four-link').href=four?'?mode=gostop&v=38':'?mode=four&v=38'
+ if(three){$('game-title').textContent=four?'달빛고스톱 4인':'달빛고스톱';document.title=four?'달빛고스톱 V38 · 4인':'달빛고스톱 V38'}
+ $('online-link').href='online.html?v=38'+(four?'&mode=four':three?'&mode=gostop':'')
+ if(tournamentMode){$('game-title').textContent='달빛 토너먼트';document.title='달빛 토너먼트 V38';$('mode-switch').textContent='일반 맞고';$('mode-switch').href='?v=38';$('tournament-open').hidden=false;$('tournament-progress').hidden=false;document.querySelector('#rules p').textContent='8인 토너먼트 · 대결마다 각 100P 시작. 2승을 먼저 얻거나 상대가 0P가 되면 다음 라운드에 진출합니다. 나가리는 재경기하며 완료한 판까지 저장합니다. 진행 중인 판은 새로고침 시 다시 시작합니다.'}
 
  mountGameBoard($('game-board'),playerCount);if(four)document.querySelector('.opponent-row').prepend($('four-summary'))
  const e=engine(playerCount),contract=matchContract(e)

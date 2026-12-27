@@ -29,6 +29,11 @@ runTransaction:async(r,fn,options)=>{
  assert.equal(data['rooms/'+codeCreated].liveJoin,undefined)
  legacyRules=false
  const views={'views/TESTCODE/host':{rev:0,payload:'{}'},'views/TESTCODE/guest':{rev:0,payload:'{}'}}
+ await api.sendEmote('TESTCODE','host','tongue')
+ assert.equal(writes.at(-1)[0],'emotes/TESTCODE/host')
+ assert.equal(writes.at(-1)[1].uid,'host')
+ assert.equal(writes.at(-1)[1].sticker,'tongue')
+ assert.equal(writes.at(-1)[1].at,123)
  await api.patch(views)
  assert.equal(calls[0],views)
  await api.cleanup('TESTCODE',{guest:{uid:'guest'}})

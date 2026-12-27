@@ -6,6 +6,7 @@ const main=read('src/online/main.js').replace(/^import .*$/gm,'').replace(/\nini
 const nodes=new Map(),motionEvents=[],messages=[],saved=[],reportCalls=[],scheduled=new Map(),overlays=[];let clockId=0
 const el=id=>{if(!nodes.has(id))nodes.set(id,{value:'2',hidden:false,addEventListener(){},setAttribute(){},classList:{toggle(){}},children:[],replaceChildren(){this.children=[]},append(...x){this.children.push(...x)},close(){this.open=false}});return nodes.get(id)}
 const sandbox={assert,console,URLSearchParams,location:{search:''},document:{getElementById:el,querySelector:el,createElement:()=>({setAttribute(){}}),body:{classList:{toggle(){}}}},localStorage:{getItem:()=>null},sessionStorage:{setItem:(k,v)=>saved.push(JSON.parse(v)),removeItem(){}},saved,
+ createAchievementUI:()=>({close(){},flush(){},beginRound(){},record(){},reportNotice(){}}),
  engine:n=>({cards:[],options:x=>x||{},defaults:{}}),onlineModel:e=>({create:()=>({rev:0})}),pointPolicy:()=>({}),createGameSound:()=>({unlockAudio(){}}),
  mountGameBoard:()=>{nodes.set('decision-effect',{});nodes.set('special-effect',{})},
  mountRuleSettings(){},fillRuleSettings(){},pointReport:()=>x=>reportCalls.push(x),roundResult:x=>x,renderRoundResult:(el,r)=>overlays.push(r),setTimeout:f=>{scheduled.set(++clockId,f);return clockId},clearTimeout:id=>scheduled.delete(id),setInterval(){},ResizeObserver:class{observe(){}disconnect(){}},

@@ -18,6 +18,7 @@ export async function connect(){
   return ()=>stop.forEach(f=>f())
  }
  const write=(p,v)=>set(R(p),v)
+ const sendEmote=(code,slot,sticker)=>write('emotes/'+code+'/'+slot,{uid,sticker,at:serverTimestamp()})
  // Firebase root reference must omit the path argument; an empty path is invalid.
  const patch=v=>update(ref(db),v)
  const codeOf=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
@@ -122,9 +123,11 @@ export async function connect(){
   return async(online=true)=>{active=false;unsub();if(online){await onDisconnect(R(p)).cancel();await remove(R(p))}}
  }
  async function cleanup(code,room){
+  // Optional reactions must not block cleanup with older deployed DB rules.
+  try{await remove(R('emotes/'+code))}catch{}
   const values={['rooms/'+code]:null,['commands/'+code]:null,['views/'+code+'/'+uid]:null,['presence/'+code+'/'+uid]:null}
   for(const k of guestSlots)if(room?.[k]?.uid){values['views/'+code+'/'+room[k].uid]=null;values['presence/'+code+'/'+room[k].uid]=null}
   await patch(values)
  }
- return {uid,read,listen,listenCommands,write,patch,create,join,leaveWaiting,requestLeave,releaseAbsent,releasePlaying,activate,candidates,publishWait,clearWait,presence,cleanup}
+ return {uid,read,listen,listenCommands,write,patch,sendEmote,create,join,leaveWaiting,requestLeave,releaseAbsent,releasePlaying,activate,candidates,publishWait,clearWait,presence,cleanup}
 }

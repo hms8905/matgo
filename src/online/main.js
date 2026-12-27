@@ -1,3 +1,4 @@
+import {createEmoteUI} from './emote-ui.js?v=38'
 import {onlineMotion} from './motion.js?v=33'
 import {guestSlots,roomSize,slotsOf,guestCount,full,modeName,seatOf,pileSeat,tableOf,tally,applyGuestBatch,liveJoin,guestAt,pendingAt,reservationCount,queueWanted,autoFillDeadline,pendingPromotions} from './session.js?v=33'
 const $=id=>document.getElementById(id)
@@ -10,8 +11,9 @@ let e=engines[2],model=models[2],size=2
 const policy=pointPolicy(),sounds=createGameSound()
 mountGameBoard($('game-board'))
 const msg=(s)=>{$('notice').textContent=s}
-const show=name=>{if(name!=='match')$('achievements-open').disabled=false;for(const id of ['lobby','waiting','match'])$(id).hidden=id!==name;document.body.classList.toggle('in-match',name==='match');const p=name==='match'?$('online-side'):document.querySelector('.online-shell');if($('notice').parentElement!==p)p.append($('notice'))}
+const show=name=>{syncEmotes(name==='match');if(name!=='match')$('achievements-open').disabled=false;for(const id of ['lobby','waiting','match'])$(id).hidden=id!==name;document.body.classList.toggle('in-match',name==='match');const p=name==='match'?$('online-side'):document.querySelector('.online-shell');if($('notice').parentElement!==p)p.append($('notice'))}
 const storageKey='moonlit-online-session-v27'
+let emoteUI=null
 let api,art,board,picker,skin='classic',roomCode=null,room=null,seat=null,view=null,match=null,busy=false,working=false,connected=false,unsubs=[],clearPresence=null,pendingCommands={},lastPublish=-1,presenceMap={},absentSince={},waitingSince=0,lastRefresh=0,autoPoll=0,actionPending=0,fillRequested=false,observer=null
 let presenceLoaded=false,peerLostAt=0,remoteClosed=null,closingRemote=false,lastExitRev=-1
 let resultStage=null,resultTimer=null,refreshEndReport=false
@@ -20,6 +22,9 @@ const achievementUI=createAchievementUI({storage:achievementStorage,onOpen:()=>!
 
 const resetResult=()=>{clearTimeout(resultTimer);resultTimer=null;resultStage=null;refreshEndReport=false}
 const terminated=()=>!!(remoteClosed||view?.departure)
+function syncEmotes(active=!$('match').hidden){
+ emoteUI?.sync({api,code:roomCode,room,seat,connected,active:active&&!!view&&!terminated()&&!closingRemote})
+}
 const exitMatch=()=>seat===0&&!remoteClosed?exit():leaveLocal("대기실로 돌아왔습니다.")
 let queueOpen=null,autoFillAt=0,viewUnsub=null,queueWorking=false,queueRetryAt=0
 let presented=null,motion=null,motionBusy=false,presentationQueue=[],presentationGeneration=0,leadPicker=null
@@ -173,7 +178,7 @@ function accept(next){
  if(next.departure&&!view?.departure&&resultStage==='settlement')refreshEndReport=true
  if(next.phase!=='end')achievementUI.close()
  if(next.achievement&&roomCode&&room)achievementUI.record({...next.achievement,online:true},'online:'+roomCode+':'+room.created+':'+(next.me??next.seat)+':'+next.achievement.serial)
- view=next;actionPending=0
+ view=next;actionPending=0;syncEmotes()
  if(!presented&&!motionBusy&&next.rev!==0&&!next.entry){presented=next;render();return}
  presentationQueue.push(next);drainPresentation()
 }
@@ -356,6 +361,7 @@ function waiting(){
  const fill=$('fill-start');fill.hidden=!(room?.status==='waiting'&&seat===0&&n>2&&(!auto||guestCount(room)>0));fill.disabled=busy||fillRequested||!connected;syncAutoFill();$('cancel').textContent=pending?'참가 예약 취소':'대기 취소'
 }
 async function detach(){
+ emoteUI?.reset()
  const old=clearPresence;clearPresence=null;if(viewUnsub){viewUnsub();viewUnsub=null;}for(const f of unsubs.splice(0))f()
  if(old)try{await old(connected)}catch{}
 }
@@ -414,7 +420,7 @@ async function attach(code,restored=null){
   if(roomCode!==code)return
   if(!val||val.status==='ended'){if(working&&seat===0)return;await closeRemote(view?.departure?'대전이 종료되었습니다.':'방장이 방을 종료했습니다. 미완료 판은 추가 정산하지 않습니다.',!!val);return}
   if(seatOf(val,api.uid)!==seat){if(!working)await leaveLocal('대기실 참가가 취소되었습니다.');return}
-  room=val
+  room=val;syncEmotes()
   if(seat===0&&!match&&val.status==='waiting')await startHost()
   if(roomCode!==code||!room)return
   if(seat!==0)subscribeView(code)
@@ -639,8 +645,9 @@ async function init(){
   bindBoard()
   picker=createSpecialPicker({art,describe:c=>c.m?c.m+'월 '+c.k:'조커 '+(view?.rules||rules).jokerPip+'피',getView:()=>presented,getToken:()=>view?.rev,onChoose:send})
   window.addEventListener('resize',()=>board.fitCards())
-  const {connect}=await import('./firebase.js?v=33');api=await connect()
-  api.listen('.info/connected',v=>{connected=!!v;enable();if(!v)msg('네트워크 연결을 기다리는 중…');else if(!roomCode)msg('온라인 서비스에 연결되었습니다.');else if(remoteClosed)msg(remoteClosed);else if(seat===0&&room?.mode==='auto'){queueOpen=null}if(view)render();else if(room)waiting()})
+  emoteUI=createEmoteUI({button:$('emote-open'),panel:$('emote-panel'),grid:$('emote-grid'),mute:$('emote-mute'),bubbles:$('emote-bubbles'),status:$('emote-status'),storage:achievementStorage})
+  const {connect}=await import('./firebase.js?v=38');api=await connect()
+  api.listen('.info/connected',v=>{connected=!!v;syncEmotes();enable();if(!v)msg('네트워크 연결을 기다리는 중…');else if(!roomCode)msg('온라인 서비스에 연결되었습니다.');else if(remoteClosed)msg(remoteClosed);else if(seat===0&&room?.mode==='auto'){queueOpen=null}if(view)render();else if(room)waiting()})
   enable();msg('온라인 서비스에 연결되었습니다.')
   let saved;try{saved=JSON.parse(sessionStorage.getItem(storageKey)||'null')}catch{}
   if(saved?.uid===api.uid&&saved.code){try{await attach(saved.code,saved.match)}catch{await leaveLocal('이전 방을 복구하지 못했습니다.')}}

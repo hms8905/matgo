@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>달빛맞고 V37.1 · 온라인</title>
-<link rel="stylesheet" href="src/style.css?v=37.1">
-<link rel="stylesheet" href="src/online/style.css?v=37.1">
-<link rel="stylesheet" href="src/achievements.css?v=37.1">
+<title>달빛맞고 V38 · 온라인</title>
+<link rel="stylesheet" href="src/style.css?v=38">
+<link rel="stylesheet" href="src/online/style.css?v=38">
+<link rel="stylesheet" href="src/achievements.css?v=38">
+<link rel="stylesheet" href="src/online/emotes.css?v=38">
 </head>
 <body class="online-page">
 <main class="online-shell">
-<header><div class="brand"><span>☾</span><div><h1>달빛맞고 <small>온라인</small></h1><small>실시간 맞고 · 고스톱 대전</small></div></div><nav><button id="guide" aria-pressed="false" hidden>패 표시</button><button id="sound" aria-pressed="true" hidden>효과음 켜짐</button><a class="online-back" href="index.html?v=37.1">싱글 플레이</a><button id="achievements-open" aria-haspopup="dialog">도전과제</button></nav></header>
+<header><div class="brand"><span>☾</span><div><h1>달빛맞고 <small>온라인</small></h1><small>실시간 맞고 · 고스톱 대전</small></div></div><nav><button id="guide" aria-pressed="false" hidden>패 표시</button><button id="sound" aria-pressed="true" hidden>효과음 켜짐</button><a class="online-back" href="index.html?v=38">싱글 플레이</a><button id="achievements-open" aria-haspopup="dialog">도전과제</button></nav></header>
 <section id="maintenance" class="online-panel waiting-panel" aria-labelledby="maintenance-title">
  <img src="assets/expressions/worried.webp" alt="">
  <div>
@@ -19,7 +20,7 @@
   <p>현재 온라인 대전 기능을 일시적으로 점검하고 있습니다.</p>
   <p>맞고, 3인·4인 고스톱의 싱글 플레이는 정상적으로 이용하실 수 있습니다.</p>
   <p>이용에 불편을 드려 죄송합니다.</p>
-  <a class="online-back" href="index.html?v=37.1">싱글 플레이로 돌아가기</a>
+  <a class="online-back" href="index.html?v=38">싱글 플레이로 돌아가기</a>
  </div>
 </section>
 <section id="lobby" class="online-panel" hidden>
@@ -43,34 +44,39 @@
  <p id="code-line">방 코드 <strong id="invite-code"></strong></p><button id="copy">코드 복사</button> <button id="cancel">대기 취소</button> <button id="fill-start" hidden>빈자리 AI로 채우고 시작</button></div>
 </section>
 <section id="match" class="online-game" hidden>
- <article><aside id="online-side"><div class="online-side-info"><span id="match-round"></span><span id="match-code"></span><span id="match-reservations" hidden></span><strong id="timer" aria-live="off"></strong><button id="record">포인트 내역</button><button id="exit">나가기</button></div></aside><section id="game-board" class="table" aria-label="맞고 경기"></section></article>
+ <article><aside id="online-side"><div class="online-side-info"><span id="match-round"></span><span id="match-code"></span><span id="match-reservations" hidden></span><strong id="timer" aria-live="off"></strong><button id="record">포인트 내역</button><button id="emote-open" type="button" aria-expanded="false" aria-controls="emote-panel" hidden>이모티콘</button><button id="exit">나가기</button></div></aside><section id="game-board" class="table" aria-label="맞고 경기"></section></article>
 </section>
 <p id="notice" class="online-notice" role="status" hidden>Firebase에 연결 중입니다…</p>
 </main>
+<section id="emote-panel" aria-label="캐릭터 이모티콘 선택" hidden>
+ <div class="emote-heading"><strong>유나의 이모티콘</strong><button id="emote-mute" type="button" aria-pressed="false">상대 이모티콘 켜짐</button></div>
+ <div id="emote-grid"></div><p id="emote-status" role="status"></p>
+</section>
+<div id="emote-bubbles" role="log" aria-live="polite" aria-relevant="additions"></div>
 <dialog id="special-choice" aria-labelledby="special-title" aria-describedby="special-desc"></dialog>
 <dialog id="four-join" class="four-join" aria-labelledby="four-join-title"><h2 id="four-join-title">4인 고스톱 · 참가 여부</h2><div id="four-join-body"></div><div id="four-join-actions" class="four-join-actions"></div></dialog>
 <dialog id="box"><form method="dialog"><button>닫기</button></form><div id="history"></div></dialog>
 <div id="online-motion" aria-hidden="true"></div>
-<script src="src/engine.js?v=37.1"></script>
-<script src="src/core/achievements.js?v=37.1"></script>
-<script src="src/components/achievements.js?v=37.1"></script>
+<script src="src/engine.js?v=38"></script>
+<script src="src/core/achievements.js?v=38"></script>
+<script src="src/components/achievements.js?v=38"></script>
 <script src="assets/hwatu-art.js?v=27"></script><script src="assets/hwatu-classic.js?v=27"></script><script src="src/cards.js?v=27"></script><script src="src/core/settlement.js?v=27"></script>
-<script src="src/core/match-view.js?v=37.1"></script>
-<script src="src/components/board.js?v=37.1"></script>
-<script src="src/components/settings.js?v=37.1"></script>
+<script src="src/core/match-view.js?v=38"></script>
+<script src="src/components/board.js?v=38"></script>
+<script src="src/components/settings.js?v=38"></script>
 <script src="src/components/special.js?v=27"></script>
-<script src="src/components/result.js?v=37.1"></script>
-<script src="src/components/report.js?v=37.1"></script>
+<script src="src/components/result.js?v=38"></script>
+<script src="src/components/report.js?v=38"></script>
 <script src="src/components/gallery.js?v=27"></script>
-<script src="src/effects/sound.js?v=37.1"></script>
+<script src="src/effects/sound.js?v=38"></script>
 <script src="src/effects/motion.js?v=27"></script>
-<script src="src/effects/deal.js?v=37.1"></script>
+<script src="src/effects/deal.js?v=38"></script>
 <script src="src/effects/decision.js?v=27"></script>
-<script src="src/effects/special.js?v=37.1"></script>
-<script src="src/core/lead-draw.js?v=37.1"></script><script src="src/components/lead-draw.js?v=37.1"></script>
-<script src="src/core/four-table.js?v=37.1"></script>
-<script src="src/character.js?v=37.1"></script>
-<script src="src/online/model.js?v=37.1"></script>
+<script src="src/effects/special.js?v=38"></script>
+<script src="src/core/lead-draw.js?v=38"></script><script src="src/components/lead-draw.js?v=38"></script>
+<script src="src/core/four-table.js?v=38"></script>
+<script src="src/character.js?v=38"></script>
+<script src="src/online/model.js?v=38"></script>
 <script>if(location.protocol==='file:')document.getElementById('notice').textContent='온라인 대전은 웹 주소(HTTPS 또는 localhost)로 열어주세요. 싱글 플레이는 계속 오프라인으로 이용할 수 있습니다.'</script>
 <script type="module">
  // Firebase 규칙 게시 및 접속 검증 후 false로 변경하면 온라인 대전 재개.
@@ -78,7 +84,7 @@
  if (!ONLINE_MAINTENANCE) {
   document.getElementById('maintenance').hidden = true;
   for (const id of ['lobby', 'notice', 'guide', 'sound']) document.getElementById(id).hidden = false;
-  import('./src/online/main.js?v=37.1').catch(() => {
+  import('./src/online/main.js?v=38').catch(() => {
    document.getElementById('notice').textContent = '온라인 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.';
   });
  }

@@ -8,6 +8,7 @@ const ACHIEVEMENT_REWARDS=[
  {id:'plum',kind:'table',label:'자색 매화판',detail:'자주색 직물과 황동 테두리'},
  {id:'blue',kind:'table',label:'청람 유리판',detail:'차분한 남색과 은빛 테두리'},
  {id:'royal',kind:'table',label:'황실 자단판',detail:'짙은 적갈색과 금빛 테두리'},
+ {id:'champion',kind:'table',label:'월계관 우승판',detail:'녹금색 벨벳과 월계관을 연상시키는 테두리'},
  {id:'dawn',kind:'background',label:'새벽 안개',detail:'푸른 새벽빛 그라데이션'},
  {id:'moon',kind:'background',label:'달빛 정원',detail:'보라색 달빛과 은은한 별빛'},
  {id:'stars',kind:'background',label:'별이 내리는 밤',detail:'남색 밤하늘과 작은 별들'}
@@ -28,6 +29,9 @@ const ACHIEVEMENTS=[
  ['four','대전','네 명의 달밤','4인 고스톱 첫 승리','fourWins',1,'moon'],
  ['online','대전','달빛 너머','온라인 첫 승리','onlineWins',1,'stars'],
  ['online10','대전','실전 승부사','온라인 10회 승리','onlineWins',10],
+ ['tournament','대전','달빛 챔피언','토너먼트 첫 우승','tournamentWins',1,'champion'],
+ ['tournament3','대전','왕좌의 주인','토너먼트 3회 우승','tournamentWins',3],
+ ['tournamentHard','대전','최정상의 승부','고수 난이도 토너먼트 우승','tournamentHardWins',1],
  ['spectate','대전','한 판 쉬어가기','4인 고스톱 관전 완료','spectated',1],
  ['sale','대전','빛나는 거래','광팔기로 빠진 판 관전 완료','sold',1],
  ['go','화투','한 번 더!','고를 선언한 판 종료','goRounds',1],
@@ -53,7 +57,7 @@ const ACHIEVEMENTS=[
 function createAchievements(storage,clock=Date.now){
  const kinds=['card','table','background'],metrics=[...new Set(ACHIEVEMENTS.map(a=>a.metric)), 'streak']
  const int=(n,max=1e8)=>Number.isFinite(n)?Math.max(0,Math.min(max,Math.floor(n))):0
- const fresh=()=>({version:1,stats:{},unlocked:{},rivals:{},seen:[],appearance:{card:'default',table:'default',background:'default'}})
+ const fresh=()=>({version:1,stats:{},unlocked:{},rivals:{},seen:[],tournamentSeen:[],appearance:{card:'default',table:'default',background:'default'}})
  const reward=id=>ACHIEVEMENT_REWARDS.find(r=>r.id===id)
  const owns=(s,id)=>id==='default'||ACHIEVEMENTS.some(a=>a.reward===id&&s.unlocked[a.id])
  function clean(raw){
@@ -64,6 +68,7 @@ function createAchievements(storage,clock=Date.now){
   for(const [id,val] of Object.entries(raw.rivals||{}).slice(0,128))if(/^[a-z][a-z0-9-]{0,39}$/.test(id)&&val===true)s.rivals[id]=true
   s.stats.rivalCount=Object.keys(s.rivals).length
   if(Array.isArray(raw.seen))s.seen=raw.seen.filter(t=>typeof t==='string'&&t.length<=180).slice(-512)
+  if(Array.isArray(raw.tournamentSeen))s.tournamentSeen=raw.tournamentSeen.filter(t=>typeof t==='string'&&t.startsWith('tournament:')&&t.length<=180).slice(-128)
   for(const k of kinds){const id=raw.appearance?.[k];if(reward(id)?.kind===k&&owns(s,id))s.appearance[k]=id}
   return s
  }
@@ -93,10 +98,21 @@ function createAchievements(storage,clock=Date.now){
    for(const k of ['godori','red','blue','grass','total','threePpuk'])if(r[k]===true)add(k)
    for(const k of ['joker','bomb','shake','ppuk','recover','selfRecover','jjok','ttadak','sweep'])add(k,int(r[k],48))
   }
+  return unlock(token)
+ }
+ function unlock(token){
   state.seen.push(token);state.seen=state.seen.slice(-512)
-  const unlocked=ACHIEVEMENTS.filter(a=>!state.unlocked[a.id]&&(x[a.metric]||0)>=a.target)
+  const unlocked=ACHIEVEMENTS.filter(a=>!state.unlocked[a.id]&&(state.stats[a.metric]||0)>=a.target)
   for(const a of unlocked)state.unlocked[a.id]=Math.max(1,clock())
   save();return unlocked
+ }
+ function recordTournament(level,token){
+  if(![0,1,2].includes(level)||typeof token!=='string'||!token.startsWith('tournament:')||token.length>180)return []
+  load();if(state.seen.includes(token)||state.tournamentSeen.includes(token))return []
+  state.tournamentSeen.push(token);state.tournamentSeen=state.tournamentSeen.slice(-128)
+  const x=state.stats;x.tournamentWins=int((x.tournamentWins||0)+1)
+  if(level===2)x.tournamentHardWins=int((x.tournamentHardWins||0)+1)
+  return unlock(token)
  }
  function equip(kind,id){
   load()
@@ -104,6 +120,6 @@ function createAchievements(storage,clock=Date.now){
   state.appearance[kind]=id;save();return true
  }
  load()
- return {snapshot,record,equip}
+ return {snapshot,record,recordTournament,equip}
 }
 if(typeof module!=='undefined')module.exports={createAchievements,ACHIEVEMENTS,ACHIEVEMENT_REWARDS,ACHIEVEMENT_KEY}

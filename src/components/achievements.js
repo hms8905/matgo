@@ -55,6 +55,7 @@ function createAchievementUI({storage,onOpen=()=>true,onClose=()=>{}}={}){
  apply(store.snapshot())
  return {dialog:dlg,nextToken:()=> 'single:'+session+':'+(++serial),close:()=>{if(dlg.open)dlg.close()},
   record(r,token){const items=store.record(r,token);pending.push(...items);apply(store.snapshot());return items},
+  recordTournament(level,token){const items=store.recordTournament(level,token);pending.push(...items);apply(store.snapshot());return items},
   beginRound(){latest=[]},
   reportNotice(panel){
    if(!latest.length||!panel)return

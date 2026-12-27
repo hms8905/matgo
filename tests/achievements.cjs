@@ -4,8 +4,8 @@ const source=fs.readFileSync(__dirname+'/../src/engine.js','utf8')
 const e=vm.runInNewContext(source+'\nengine()'),model=require('../src/online/model.js')(e)
 const data=new Map(),storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)}
 const store=createAchievements(storage,()=>17)
-assert.equal(ACHIEVEMENTS.length,36);assert.equal(new Set(ACHIEVEMENTS.map(a=>a.id)).size,36)
-assert.equal(ACHIEVEMENT_REWARDS.length,9)
+assert.equal(ACHIEVEMENTS.length,39);assert.equal(new Set(ACHIEVEMENTS.map(a=>a.id)).size,39)
+assert.equal(ACHIEVEMENT_REWARDS.length,10)
 assert.equal(store.equip('card','gold'),false)
 assert.equal(store.equip('table','gold'),false)
 const win={mode:2,result:'win',points:21,hard:true,rivals:['yuna'],bomb:1}
@@ -54,4 +54,4 @@ assert(!JSON.stringify(a).includes('"id"'))
 assert.deepEqual(JSON.stringify(model.snapshot(model.restore(m),0).achievement),JSON.stringify(a))
 assert(model.apply(m,0,{type:'ready'},m.deadline));assert.equal(JSON.stringify(model.snapshot(m,0).achievement),JSON.stringify(a))
 for(let i=0;i<20;i++){const q=model.create(e.defaults,0);if(q.s.phase!=='end'){assert(model.apply(q,1,{type:'leave'},1));assert.equal(model.snapshot(q,0).achievement,undefined);break}}
-console.log('36 achievements, 9 cosmetic unlocks, persistence, idempotency, local-only progress, special action receipts and online settlement verified')
+console.log('39 achievements, 10 cosmetic unlocks, persistence, idempotency, local-only progress, special action receipts and online settlement verified')

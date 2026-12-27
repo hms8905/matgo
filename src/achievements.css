@@ -59,3 +59,5 @@ body[data-bg-theme]:not([data-bg-theme="default"]){background:var(--theme-bg)}
 .ach-settlement{margin:8px 0;padding:10px 12px;border:1px solid #c6a674;border-radius:8px;background:#493743;color:#ffe3af;font-size:13px}
 .ach-settlement p{margin:5px 0 0;font-size:12px}
 @media(max-width:900px){header{height:auto;min-height:30px;flex-wrap:wrap}nav{flex-wrap:wrap;justify-content:flex-start}}
+
+body[data-table-theme="champion"],.ach-preview[data-kind="table"][data-theme="champion"]{--theme-table:radial-gradient(ellipse at 50% 42%,#426d55,#1f493c 65%,#142e2b);--theme-rim:#d5b75f}

@@ -1,6 +1,88 @@
 // Existing card and special effects shared by both modes.
 function createGameSound(){
- let muted=false,audio=null
+ let muted=false,audio=null,resumeJob=null,gestureAttempt=null,clockProbe=null,rebuilt=false,cueId=0,epoch=0
+ const doc=typeof document==='undefined'?null:document
+ let backgrounded=!!doc?.hidden
+ const visible=()=>!backgrounded&&!doc?.hidden
+ // Do not create an AudioContext just because a tab becomes visible. A
+ // trusted interaction may still be required by the browser's autoplay policy.
+ function discardAudio(){
+  const old=audio;audio=null;resumeJob=null;gestureAttempt=null;clockProbe=null;rebuilt=true;epoch++
+  try{Promise.resolve(old.close?.()).catch(()=>{})}catch{}
+ }
+ function resumeAudio(gesture=false){
+  if(muted||!visible())return null
+  try{
+   // Some mobile audio implementations still report "running" after an
+   // interruption. If their audio clock is frozen well after foregrounding,
+   // refresh the context on a real gesture rather than on a timer.
+   if(clockProbe){
+    if(audio!==clockProbe.context||audio.state!=='running'||audio.currentTime>clockProbe.time+.005)clockProbe=null
+    else if(gesture&&!rebuilt&&Date.now()-clockProbe.at>=500)discardAudio()
+   }
+   // If a gesture-based resume repeatedly stalls or rejects, treat the
+   // existing context as unusable. Replace it only during a later gesture
+   // and at most once per interruption, never in a background loop.
+   if(gesture&&audio&&audio.state!=='running'&&audio.state!=='closed'&&!rebuilt&&gestureAttempt?.context===audio){
+    const elapsed=Date.now()-gestureAttempt.at
+    if(elapsed>=1000||(gestureAttempt.failed&&elapsed>=250)){
+     discardAudio()
+    }
+   }
+   if(!audio||audio.state==='closed'){
+    if(!gesture)return null
+    const Context=window.AudioContext||window.webkitAudioContext
+    if(!Context)return null
+    audio=new Context();resumeJob=null;gestureAttempt=null;epoch++
+    const context=audio
+    context.addEventListener?.('statechange',()=>{
+     if(context!==audio)return
+     if(context.state==='running'){gestureAttempt=null;rebuilt=false}
+     else if(context.state!=='closed')resumeAudio()
+    })
+   }
+   if(audio.state==='running'){gestureAttempt=null;rebuilt=false;return null}
+   const context=audio
+   // A resume from focus/pageshow can remain pending under autoplay policy.
+   // Never let that pending request block a new trusted touch or click.
+   if(!gesture&&resumeJob?.context===context&&Date.now()-resumeJob.at<500)return resumeJob.promise
+   if(gesture&&!gestureAttempt)gestureAttempt={context,at:Date.now(),failed:false}
+   const attempt=gesture?gestureAttempt:null,job={context,at:Date.now(),promise:null}
+   job.promise=Promise.resolve(context.resume()).catch(()=>{if(attempt)attempt.failed=true}).finally(()=>{if(resumeJob===job)resumeJob=null})
+   resumeJob=job
+   return job.promise
+  }catch{return null}
+ }
+ function unlockAudio(){resumeAudio(true)}
+ function hideAudio(){backgrounded=true;epoch++;resumeJob=null;gestureAttempt=null;clockProbe=null;rebuilt=false}
+ function restoreAudio(){
+  if(doc?.hidden)return
+  if(backgrounded&&!muted&&audio?.state==='running')clockProbe={context:audio,time:audio.currentTime,at:Date.now()}
+  backgrounded=false;resumeAudio()
+ }
+ doc?.addEventListener('visibilitychange',()=>doc.hidden?hideAudio():restoreAudio())
+ doc?.addEventListener('freeze',hideAudio)
+ doc?.addEventListener('resume',restoreAudio)
+ window.addEventListener?.('pagehide',hideAudio)
+ window.addEventListener?.('pageshow',restoreAudio)
+ window.addEventListener?.('focus',restoreAudio)
+ // Capture before game handlers, even when the first tap is on a dialog,
+ // GO/STOP, navigation, or an online lobby. Touch activation is often on
+ // release, so click and touchend/pointerup are deliberate fallbacks.
+ const onGesture=event=>{if(event.isTrusted!==false)unlockAudio()}
+ for(const type of ['pointerdown','pointerup','touchend','click','keydown'])doc?.addEventListener(type,onGesture,{capture:true,passive:true})
+ // At most the newest cue may wait briefly for a resuming context. Never
+ // replay a pile of effects after the tab returns or the user mutes it.
+ function play(effect,...args){
+  if(muted||!visible()||!audio)return
+  const id=++cueId,context=audio,token=epoch,at=Date.now()
+  if(context.state==='running'){effect(...args);return}
+  const pending=resumeAudio()
+  if(context.state==='running'){effect(...args);return}
+  pending?.then(()=>{
+   if(!muted&&visible()&&context===audio&&context.state==='running'&&epoch===token&&cueId===id&&Date.now()-at<=180)effect(...args)
+  })
+ }
  function sound(capture=false){
   if(muted||!audio||audio.state!=='running')return
   const duration=.075,buffer=audio.createBuffer(1,Math.round(audio.sampleRate*duration),audio.sampleRate),data=buffer.getChannelData(0)
@@ -80,10 +162,10 @@ function createGameSound(){
    osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+dur+.01)
   }
  }
- function unlockAudio(){
-  if(muted)return
-  try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{}
+ function toggle(button){
+  muted=!muted;epoch++;cueId++;resumeJob=null;gestureAttempt=null;clockProbe=null;rebuilt=false
+  button.textContent=muted?'효과음 꺼짐':'효과음 켜짐';button.setAttribute('aria-pressed',String(!muted))
+  if(!muted){unlockAudio();play(sound)}
  }
- function toggle(button){muted=!muted;button.textContent=muted?'효과음 꺼짐':'효과음 켜짐';button.setAttribute('aria-pressed',String(!muted));if(!muted){unlockAudio();sound()}}
- return {sound,impactSound,specialSound,eventSound,decisionSound,unlockAudio,toggle}
+ return {sound:(...args)=>play(sound,...args),impactSound:(...args)=>play(impactSound,...args),specialSound:(...args)=>play(specialSound,...args),eventSound:(...args)=>play(eventSound,...args),decisionSound:(...args)=>play(decisionSound,...args),unlockAudio,toggle}
 }
